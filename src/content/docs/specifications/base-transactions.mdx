@@ -4,6 +4,7 @@ description: Reference for Base Transactions, the type 0x79 transaction from EIP
 sources:
 - base/docs:docs/specifications/base-transactions.mdx
 - base/docs:docs/upgrades/everest/overview.mdx
+- docs.base.org:specifications/base-transactions
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -18,7 +19,14 @@ Base Transactions are a new [EIP-2718](https://eips.ethereum.org/EIPS/eip-2718) 
 
 Validation has a fixed cost. A node checks one secp256k1 signature for each role, and then the nonce, the balance, and the validity window. It never runs wallet code to decide if a transaction is valid. So there are no bundlers, no relays, and no second mempool.
 
-EIP-8430 was split out of [EIP-8130](/architecture/native-account-abstraction/). It keeps the transaction type and drops the onchain actor and authenticator model. Upstream replaced its EIP-8130 spec page with this one on 2026-10-13.
+## How EIP-8430 relates to EIP-8130
+
+EIP-8430 is its own proposal, not a new name for [EIP-8130](/architecture/native-account-abstraction/). It takes the transaction type out of EIP-8130 and does not need a keystore. Upstream replaced its EIP-8130 spec page with this one on 2026-10-13.
+
+- **EIP-8430** defines the type `0x79` transaction on this page.
+- **EIP-8130** now covers Keystore Accounts: an onchain keystore that uses authenticator contracts to approve the actors of an account. It also explains how a keystore plugs into the EIP-8430 type.
+
+Early EIP-8130 drafts held the `0x79` type, so older docs and tools can still say "EIP-8130 transactions" for the same thing. EIP-8430 is still an open proposal in the Ethereum EIPs repository, and EIP-8130 is a Draft. Neither status says anything about whether Base Transactions are live on Base.
 
 <Aside type="caution">
 **Base Transactions are not live.** They activate with the [Everest](/specifications/everest-overview/) upgrade, and Everest has no date on any network. The node source agrees: `everest_timestamp` is `None` for Mainnet, Sepolia, and every other built-in chain. Until a date is set, you can only use this type on a devnet started with `just devnet up-single everest` (see [Local devnet](/getting-started/devnet/#hardfork-activation)).
@@ -106,7 +114,9 @@ The payer hash always puts in the resolved sender address, even if `sender` is e
 | `sender` | `address(1) \|\| r \|\| s \|\| v` | Explicit self-pay | `sender` |
 | Any other address | `address(1) \|\| r \|\| s \|\| v` | Sponsored | `payer`. The recovered address must match it. |
 
-**Sponsored** mode locks the transaction to one named payer. **Open** mode names no payer, and any key that agrees to pay can sign the payer hash. While an open transaction waits in the pool, a third party can add its own `payer_auth` and send it again as a replacement. That replacement must still meet the minimum fee bump, and the payer is the only thing it changes.
+**Sponsored** mode locks the transaction to one named payer. **Open** mode names no payer, and any key that agrees to pay can sign the payer hash.
+
+In open mode, an outside party cannot take over a pending transaction by putting its own `payer_auth` on it. Any replacement has to raise both fee fields, and those fields sit under the sender's signature. So the first valid `payer_auth` that a node sees is the one that counts. Only the sender can replace the transaction, by signing it again with higher fees, and that new version needs a fresh `payer_auth` too, because the payer hash also covers the fees. See [Replacement in the mempool](#replacement-in-the-mempool).
 
 The most a payer can spend is `max_fee_per_gas * effective_gas_limit`. `payer_auth` is metered outside `gas_limit`, so a payer cannot use up the sender's call gas through its choice of authorization.
 
@@ -116,6 +126,15 @@ A contract can read the resolved payer from the Transaction Context precompile (
 
 To pay for gas in a token, the sender sets a sponsor as `payer`. The first phase of `calls` sends the token to that sponsor, and the user's own actions go in later phases. The sponsor pays the gas in ETH. Phase 0 commits even if a later phase reverts, so the sponsor gets its token in all cases.
 
+#### Paying gas in a token before Everest
+
+Base takes network fees in ETH only. [B20](/specifications/b20/) tokens do not change that: B20 extends ERC-20 but adds no fee token at the protocol level. Until Everest goes live, the way to let users pay in a token is a paymaster that takes the token and covers the ETH.
+
+- **CDP Paymaster.** For [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337) smart accounts, [CDP Paymaster](https://docs.cdp.coinbase.com/paymaster/introduction/welcome) can collect an ERC-20 from the user and pay the gas in ETH. It only takes the tokens in its [ERC-20 gas payments guide](https://docs.cdp.coinbase.com/paymaster/guides/erc20-gas-payments). Today that list has USDC on Base and nothing else, so do not expect it to take other ERC-20 or B20 tokens.
+- **Base Transactions (planned).** The phase-0 pattern above lets the sender pay a sponsor back in any token. It needs Everest, which has no date on Base Sepolia or Base Mainnet yet.
+
+See [Network Fees](/network/network-fees/) for more ways to cover gas without ETH.
+
 ## Nonces
 
 | `nonce_key` | Mode | How it works |
@@ -123,6 +142,8 @@ To pay for gas in a token, the sender sets a sponsor as `payer`. The first phase
 | `0` | Standard | The account nonce, shared with every other transaction type. |
 | `1` through `2^256 - 2` | Parallel | Separate sequential channels, kept by the Nonce Manager precompile. Each one is its own lane. |
 | `2^256 - 1` | Nonce-free | No nonce is read or changed. `nonce_sequence` must be `0` and `valid_before` must be set. |
+
+The two fields make a two-dimensional (2D) nonce. `nonce_key` chooses the lane, and `nonce_sequence` puts transactions in order inside that lane. In standard and parallel mode, a given `(sender, nonce_key, nonce_sequence)` can go into the chain only once. Every nonce-free transaction has the same `nonce_key` and `nonce_sequence`, so that mode tracks replays with a `replay_id` instead.
 
 A nonce-free transaction gets its replay protection from a `replay_id`:
 

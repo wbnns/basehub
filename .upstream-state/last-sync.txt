@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-01T04:00:51Z
+Generated 2026-12-02T04:01:14Z
 
-### base/base @ d7e4cc2
+### base/base @ 664f19d
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
@@ -192,7 +192,7 @@ a51db8987b09bf9b485036abebfa8fcd09ba1aad  specifications/base-protocol/proofs/pr
 b9b92b7f203df7d85a08166fbf98a39128f07acd  specifications/base-protocol/proofs/registrar
 597bd49656377deb5ec958078206bb7bffc27948  specifications/base-protocol/proofs/tee-prover
 0951cb5bb62aa2b5d46030f87e24de7bea807309  specifications/base-protocol/proofs/zk-prover
-1699e57c1cdeb95874e42d02d6eb9cb0758d06d1  specifications/base-transactions
+ff5f4a9cca38b8cd2219d7a5612bef01732179ea  specifications/base-transactions
 81aca7556a481299ba28f7598985075c4441088f  specifications/build-transaction/base_sendRawTransactionValidity
 12b62ab710ef28b5cbd4d93b50a8ae6a80a732ca  specifications/build-transaction/build-a-validity-transaction
 850057ff986bdd95049ee9fdaeed628f740c8b70  specifications/build-transaction/predicates-and-safety
