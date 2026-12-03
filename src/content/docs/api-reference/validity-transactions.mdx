@@ -8,6 +8,8 @@ sources:
 - base/docs:docs/specifications/build-transaction/predicates-and-safety.mdx
 - base/docs:docs/specifications/build-transaction/fees-ordering-and-lifecycle.mdx
 - base/docs:docs/specifications/build-transaction/troubleshooting.mdx
+- docs.base.org:specifications/build-transaction/base_sendRawTransactionValidity
+- docs.base.org:specifications/build-transaction/predicates-and-safety
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -86,6 +88,18 @@ The `block_number` value here is only a placeholder. Right before you sign, call
 The predicate ceiling is a wire limit rather than a policy an operator can raise. Decoding stops at the 65th entry, so an oversized batch is refused before the node allocates room for it. An operator can lower the ceiling with `--validity-max-predicates` (builders use `--builder.validity-max-predicates`), but a value above 64 is refused at startup instead of being quietly clamped.
 
 An empty `validity` array is also rejected. A submission with no conditions carries nothing to enforce, so it is not accepted as a plain private transaction.
+
+### Code delegation
+
+Predicates and code delegation do not mix. The method turns a submission away when any of the following holds:
+
+- The transaction itself is an [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) transaction.
+- It is a [Base Transaction](/specifications/base-transactions/) that carries a delegation entry.
+- The sending account is already an EIP-7702 delegated account.
+
+The rejection carries the message `validity predicates are not allowed on EIP-7702 transactions or delegated senders`, with JSON-RPC code `-32000` in the current base/base implementation.
+
+The check also applies after acceptance. If the sender's code changes while a validity transaction is still pending (for example, the account picks up an EIP-7702 delegation), Base evicts that validity transaction. Any ordinary pending transactions from the same sender, without predicates, are left in the pool.
 
 ### Returns
 
@@ -166,6 +180,85 @@ Even then, signing stops unauthorized predicates, not every sandwich. Predicates
 </Aside>
 
 This first appeared in `v1.5.0-rc.7` and ships in the final `v1.5.0`. `v1.4.2` does not have it, and rejects `validity_signature` as an unknown key. The flag defaults to `off`, so until Base announces otherwise, assume the public sequencer does not enforce signatures.
+
+## Reading B20 and Policy Registry state
+
+[B20](/specifications/b20/) tokens and the Policy Registry are precompiles, yet their state sits in ordinary account storage, so a `storage` predicate can watch it like any other contract. A token's state lives at the token's own address. The Policy Registry's state lives at `0x8453000000000000000000000000000000000002`.
+
+Note that `balance` only ever means native ETH. If you want to gate on how much of a B20 token an account holds, point a `storage` predicate at that token's balance slot instead.
+
+### Slot derivation
+
+Both B20 and the Policy Registry lay out storage in [ERC-7201](https://eips.ethereum.org/EIPS/eip-7201) namespaces. A plain top-level field sits at `root + offset`. A mapping entry sits at `keccak256(abi.encode(key, baseSlot))`, with `baseSlot` equal to `root + offset`. Nested mappings hash twice: the outer key first, then the inner key against that result. Packed fields use normal Solidity packing, so byte offset `0` is the least significant byte of the word.
+
+| Namespace | Root slot | Read at |
+| --- | --- | --- |
+| `base.b20` | `0xc78b71fee795ddd74aff64ea9b2474194c938c3196430e10bb5f01ed48434000` | Each B20 token address |
+| `base.policy_registry` | `0x00503aeb06982fa1fe3151dc68f90b3946c55c449dfd447e49dcaece71ba4a00` | `0x8453000000000000000000000000000000000002` |
+
+### B20 token fields
+
+These offsets count from the `base.b20` root. Only the fields a predicate is likely to care about are listed. For completeness: offsets `0` to `2` are name, symbol and contract URI, `7` is role admins, `8` is the default-admin count, and `13` is permit nonces. The Asset and Stablecoin variants put their extra fields in namespaces of their own.
+
+| Offset | Field | Encoding |
+| --- | --- | --- |
+| `3` | `totalSupply` | `uint256` |
+| `4` | `balances[account]` | `mapping(address => uint256)` |
+| `5` | `allowances[owner][spender]` | `mapping(address => mapping(address => uint256))` |
+| `6` | `roles[role][account]` | `mapping(bytes32 => mapping(address => bool))` |
+| `9` | Transfer policy IDs | Packed `uint64` values: sender at bytes 0–7, receiver at bytes 8–15, executor at bytes 16–23 |
+| `10` | Mint receiver policy ID | `uint64` at bytes 0–7 |
+| `11` | Paused features | Bitmask by `PausableFeature` ordinal: `TRANSFER` bit 0, `MINT` bit 1, `BURN` bit 2, `SEIZE` bit 3 |
+| `12` | Supply cap | `uint256` |
+| `14` | Seize policy IDs | Packed `uint64` values: seize-exempt at bytes 0–7, seize-receiver at bytes 8–15 |
+
+### Policy Registry fields
+
+These offsets count from the `base.policy_registry` root, and policy IDs are `uint64` keys. Inside a policy ID, bits 56–62 encode the `PolicyType` (`BLOCKLIST` `0`, `ALLOWLIST` `1`, `UNION` `2`, `INTERSECT` `3`) and bit 63 is the invert flag, so `0x0100000000000002`, for instance, is an allowlist. Offsets `2` (pending admins) and `3` (the policy ID counter) are left out below.
+
+| Offset | Field | Encoding |
+| --- | --- | --- |
+| `0` | `policies[policyId]` | Packed word: admin address in bits 0–159, exists flag in bit 255 |
+| `1` | `members[policyId][account]` | `mapping(uint64 => mapping(address => bool))` |
+| `4` | `children[policyId]` | Dynamic `uint64[]` of composite child policy IDs |
+
+A `members` entry says whether the account is on the list. It does not say whether the account passes `isAuthorized`. For an allowlist, `true` means allowed; for a blocklist, `true` means blocked.
+
+Inverted policy IDs have no storage of their own. Strip bit 63, read the underlying policy's slots, and flip the condition you test.
+
+Composite policies (`UNION` and `INTERSECT`) store their child IDs rather than members, so there is no one slot that holds the answer. The array length is at `keccak256(abi.encode(policyId, root + 4))`, and the children are packed four to a word, lowest-order bytes first, in the slot at `keccak256(lengthSlot)`. A composite never has more than four children, so one word covers them all. Every child is a simple policy, possibly with the invert bit set. To track a composite, read each child's member slot and do the combining yourself. Because every predicate on a transaction must pass, a set of separate predicates can stand in for `INTERSECT`, but nothing can stand in for `UNION`.
+
+### Example: wait until an account is allowlisted
+
+Suppose you want a transaction held until `0x2222222222222222222222222222222222222222` joins allowlist policy `0x0100000000000002`. First work out the `members[policyId][account]` slot with `cast index`:
+
+```bash
+# members base slot = base.policy_registry root + 1
+MEMBERS=0x00503aeb06982fa1fe3151dc68f90b3946c55c449dfd447e49dcaece71ba4a01
+PER_POLICY=$(cast index uint64 0x0100000000000002 $MEMBERS)
+cast index address 0x2222222222222222222222222222222222222222 $PER_POLICY
+# 0xab6b5c5c8192db0f2ec3d37b1368c5e80825e26d023f70403e8633ba8edee364
+```
+
+Then hold the transaction until that slot reads `1`:
+
+```json
+{
+  "type": "storage",
+  "params": {
+    "address": "0x8453000000000000000000000000000000000002",
+    "slot": "0xab6b5c5c8192db0f2ec3d37b1368c5e80825e26d023f70403e8633ba8edee364",
+    "op": "=",
+    "value": "0x1"
+  }
+}
+```
+
+The same approach covers a paused token. To wait for transfers to resume, watch offset `11` (`0xc78b71fee795ddd74aff64ea9b2474194c938c3196430e10bb5f01ed4843400b`) at the token address with `mask` `0x1` and `value` `0x0`. Whenever you mask a packed field, the expected `value` has to sit in the same byte position as the mask. Base refuses a storage predicate whose `value` has bits set outside its `mask`.
+
+<Aside type="caution">
+This layout belongs to the precompile implementation, and a network upgrade can change it. Before depending on a slot, check the [B20 changelog](https://docs.base.org/specifications/b20/changelog) and the [base-std changelog](https://github.com/base/base-std/tree/main/changelog). The [base-std storage layout tests](https://github.com/base/base-std/tree/main/test/unit/storage) pin down the expected layout.
+</Aside>
 
 ## Safety
 

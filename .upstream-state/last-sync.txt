@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-02T04:01:14Z
+Generated 2026-12-03T04:02:56Z
 
-### base/base @ 664f19d
+### base/base @ 6b0d9da
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
@@ -78,7 +78,7 @@ a2f3067bb6b8603bfd8b371e19b25aea730a460c  build-on-base/accept-payments/split-a-
 af0750b77d23c13938a5fe68e9d344699a8745f5  build-on-base/accept-payments/void-an-authorization
 798597fa62232e094602201590bbc0c6e33a42d4  build-on-base/accept-payments/watch-for-payments
 7c6d202b0ef2a0e044bb086cbf33871613910227  build-on-base/assign-user-attributes
-1a50302c397ba10bafe887cb4f1297e7775b5740  build-on-base/deploy-a-smart-contract
+cee386be89559abdac9eb003915fad9936732752  build-on-base/deploy-a-smart-contract
 167fbe08da34094225de97428e04983400b6885d  build-on-base/integrate-defi/integrate-borrowing
 d0efa89787dbc71a73de19771fcf848cbd30d066  build-on-base/integrate-defi/integrate-earn-product
 4f7c18cbd38d52593654f746368e548b76b14f23  build-on-base/integrate-defi/integrate-lending
@@ -122,11 +122,11 @@ b1e8a2de0731415f403bce742651012802288aac  get-started/get-funds
 452962222801928e078bb64593a140f8ca4c0c71  get-started/issue-rwa
 77c8feb68cf629ca1e0bdb248aac666874511b0e  get-started/issue-stablecoins
 816f804164e7bd34771a41ae6e92555fb98e990a  get-started/make-a-transaction
-511a0bb96d7fc67a94d5bcbb20520804b7a28dbf  get-started/private-transactions
+f0b50e9026da3535fa14bcd68d0ebaadf4f765ee  get-started/private-transactions
 5285b5e66c10be4adf02bdd7a013cfc1a60d6b10  get-started/resources-for-ai-agents
 7f38acc263aedb17629d5f7b86b6359c8eefe927  get-started/sdks-and-apis
 ef42a1bf3169fd3afc1f799b8e2cba6f0a618817  index
-cee0fcd69459481c3371f5886c8b7e0d2104bc63  sdks/base-anvil
+c15f4b56f07fd4e52f1628745d756c18fd6b6dd7  sdks/base-anvil
 254b1061c78b900449c222ec0e29983863f00948  sdks/base-earn/api-reference/borrow
 86ec5200f563e5812acc4208505f148308b8b47d  sdks/base-earn/api-reference/claim
 9f1065b1c4d1cf262956e2ed63da7a2a9b42009a  sdks/base-earn/api-reference/deposit
@@ -145,7 +145,7 @@ b576733176867804789286721aa4c36a94016ccf  sdks/base-earn/morpho-borrow
 81860e7d4484a468bba85ff69d34109dc1ff1624  sdks/base-earn/overview
 41be7044a98d842b817006f8d39f62a66baac4f9  sdks/base-verify/overview
 6cb68ab918bd675732afaa652864b667c505594f  sdks/base-verify/verify-social-accounts
-b9a0aa15f5e8d5e85d0122e6d52556d2c602a62f  sdks/base-verify/verify-users-onchain
+a114aca405439f604cc533a2ca291e94e8a21f4e  sdks/base-verify/verify-users-onchain
 343cd61eefce095102f5a188e5865d33c940c3b7  sdks/migrated-products
 42ad598b5a3d69f349d4a2b72e7bb12d22c38c2d  sdks/overview
 bad6fd1526dac2fbbde20bbfce510ea5c4333e49  sdks/tokenized-stocks/api-reference/get-corporate-action
@@ -193,15 +193,15 @@ b9b92b7f203df7d85a08166fbf98a39128f07acd  specifications/base-protocol/proofs/re
 597bd49656377deb5ec958078206bb7bffc27948  specifications/base-protocol/proofs/tee-prover
 0951cb5bb62aa2b5d46030f87e24de7bea807309  specifications/base-protocol/proofs/zk-prover
 ff5f4a9cca38b8cd2219d7a5612bef01732179ea  specifications/base-transactions
-81aca7556a481299ba28f7598985075c4441088f  specifications/build-transaction/base_sendRawTransactionValidity
+5656c8843771faaf307c9dd676c755abfa54536a  specifications/build-transaction/base_sendRawTransactionValidity
 12b62ab710ef28b5cbd4d93b50a8ae6a80a732ca  specifications/build-transaction/build-a-validity-transaction
-850057ff986bdd95049ee9fdaeed628f740c8b70  specifications/build-transaction/predicates-and-safety
-168c1812a5a2ba78c7dd6f78938a824761c67d5d  specifications/build-transaction/troubleshooting
+6e6e157a91f6bb2512d0694c5b2d85fe44d88f90  specifications/build-transaction/predicates-and-safety
+5a04b1803689fa0261e5cc9be5f5dfcdee4083ab  specifications/build-transaction/troubleshooting
 0d43ff3ef6ee59a20d2fa61f0f82fac375b04091  specifications/build-transaction/validity-transactions
 5f6d880769c7e47950a18bcbc8e789372d604589  specifications/builder-codes/for-agent-developers
 f63d668f9379d305912f7a75b108136e4af94276  specifications/builder-codes/for-app-developers
-fa2b6262deba5522e8de22dfe6bf5a6807ca1282  specifications/builder-codes/for-wallet-developers
-96b60fdf4b9db9d75926ab91f852ab210efa3d1d  specifications/builder-codes/overview
+090514a1588e0453aff272fe6c60f1eb80f0a590  specifications/builder-codes/for-wallet-developers
+d7b9986a3a5934f8e5a9e80e3debcd59acebb31a  specifications/builder-codes/overview
 c21a39a5a01dbf9fb5995782000219d5153d8ec9  specifications/node-operators/performance-tuning
 4d7c467d0237ccf5662177b6a8877d8c1cc4c116  specifications/node-operators/run-a-node
 69e48a56dc376037a20e69048b6ffa3a8927c6ab  specifications/node-operators/snapshots
@@ -211,7 +211,7 @@ c21a39a5a01dbf9fb5995782000219d5153d8ec9  specifications/node-operators/performa
 9fd9dee09d70aa45aad1ab89627f47241622c366  specifications/reference/configuration
 9f33589715316392ae5712c1f61a0987c8e734be  specifications/reference/glossary
 aeeab82ec16e2f5857f327f2c15510ceea2c3a48  specifications/security/avoid-malicious-flags
-667c976ecbb2ebc2189a50fac8cfddd977d79ca0  specifications/security/reliability-and-liveness
+87c33ecf88690dc85c3b86fc1af07d25513d963e  specifications/security/reliability-and-liveness
 448503ccda04a341aae8e48499d33bf84046d9de  specifications/security/report-a-vulnerability
 db87c306dc00e84ebff1da637e6cb480518266f2  specifications/security/security-council-for-base
 b2685e6c3817b118375b16dcb816eb461e1c6d0a  specifications/transactions/network-fees
@@ -223,7 +223,7 @@ b8a5f6690910682ef7c058ecbc53e3d1ce1daa0d  specifications/transactions/troublesho
 b0037b5f74bf7c87a47160977cab66a0c0357620  upgrades/azul/node-upgrade
 8ba0ca1939876259623c9c35209ef831b39da9c7  upgrades/azul/overview
 b790e301e0c032ea9fe9a0ed0f3eb4ba10f8d505  upgrades/azul/proofs
-f7de5a45c64ae6da4c9ebd5875e6dbf2d3a6393c  upgrades/beryl/b20
+e3f59c94a8bd640f14e0b27a6fd4966c586f679b  upgrades/beryl/b20
 faeca53b4278fe4918b5492f076e4a1e804e7d82  upgrades/beryl/overview
 d1746dcbcae2231eb72ebdd5c46c74ebbe76a682  upgrades/beryl/reducing-canonical-withdrawal-delay
 4fe24f0a3476ee6ad8e0e6ccb516bcf47f5638b9  upgrades/beryl/reth-v2
