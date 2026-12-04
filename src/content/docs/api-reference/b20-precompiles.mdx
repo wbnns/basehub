@@ -308,7 +308,7 @@ Reverse lookup for revert selectors. A few names appear more than once — `NonP
 | `AccessControlUnauthorizedAccount` | `0xe2517d3f` | `account` is missing `neededRole`. |
 | `AccessControlBadConfirmation` | `0x6697b232` | `renounceRole` got a `callerConfirmation` that wasn't `msg.sender`. |
 | `Unauthorized` | `0x82b42900` | A positional authorization check failed — one that doesn't reduce to a missing role. |
-| `ContractPaused` | `0xf9df5ac9` | The `PausableFeature` this operation falls under is paused. |
+| `ContractPaused` | `0xfd8c4245` | The `PausableFeature` this operation falls under is paused. |
 | `InsufficientAllowance` | `0x192b9e4e` | The `transferFrom` asked for more than `spender` is allowed to move. |
 | `InsufficientBalance` | `0xdb42144d` | The transfer or burn asked for more than `sender` holds. |
 | `InvalidSender` | `0x4c14f64c` | The source address on the transfer is not valid, typically `address(0)`. |
@@ -451,7 +451,7 @@ The variant is encoded into the address, so you can read it off the prefix.
 | Bitmask with every feature paused | `15` — `TRANSFER`, `MINT`, `BURN`, `SEIZE` together |
 ## Availability by hardfork
 
-Every selector on this page is final, but not all of them are dialable today. [Beryl](/specifications/beryl-overview/) shipped the standard. [Cobalt](/specifications/cobalt-overview/) added a second group, and both are live on Mainnet and Sepolia. A third group waits for Denim and takes effect only when that fork activates.
+Every selector on this page is final, and every one is now live. [Beryl](/specifications/beryl-overview/) shipped the standard. [Cobalt](/specifications/cobalt-overview/) added a second group, and [Denim](/specifications/denim-overview/) added a third. All three are active on Mainnet and Sepolia.
 
 Cobalt adds no breaking change. Every Beryl function, event topic, and error keeps the exact four-byte selector or `topic0` it has now, and keeps its behaviour.
 
@@ -479,9 +479,14 @@ Three groups came with this fork. On 2026-10-01, a Mainnet B20 Asset token rever
 
 **Composite policies on `IPolicyRegistry`.** `createCompositePolicy`, `updateComposite`, `compositePolicyChildIds`, the two bound getters, the `CompositePolicyUpdated` event, and the `ChildPoliciesOutsideOfRange` and `InvalidChildPolicy` errors. The `PolicyType` enum gains `UNION = 2` and `INTERSECT = 3` by appending, so the existing values and the packed-ID top-byte encoding do not move.
 
-### Arriving with Denim
+### Live since Denim
 
-Three changes are already in the node source, gated behind [Denim](/specifications/denim-overview/) rather than Cobalt. Denim has a target month but no activation timestamp yet. Upstream published a changelog entry for each on 2026-09-29 and labels the first two breaking for integrations that depend on the old behaviour; inverted policy IDs are purely additive.
+| Network | Denim live since |
+|---|---|
+| Base Mainnet | 2026-11-05 |
+| Base Sepolia | 2026-10-21 |
+
+Three changes were gated behind [Denim](/specifications/denim-overview/) rather than Cobalt, and they apply from the activation blocks above. Upstream published a changelog entry for each on 2026-09-29 and labels the first two breaking for integrations that depend on the old behaviour; inverted policy IDs are purely additive.
 
 **A token can no longer be credited to itself.** `transfer`, `transferFrom`, `mint`, `batchMint` (checked per element) and `seizeWithMemo`, plus their memo variants, all reject a `to` equal to the address of the token being credited, reverting `InvalidReceiver`. Asset and Stablecoin enforce it identically. The zero address was already refused; this extends the same treatment to the token's own address, which previously accepted the credit and stranded the balance where nothing could move it.
 

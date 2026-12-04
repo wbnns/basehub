@@ -23,10 +23,16 @@ A Base Mainnet node needs base/base [v1.5.1](https://github.com/base/base/releas
 | Flag | Before v1.5.4 | v1.5.4 and later |
 |------|---------------|------------------|
 | `--engine.persistence-threshold` | `7` | `70` |
-| `--engine.memory-block-buffer-target` | `5` | `70` |
+| `--engine.memory-block-buffer-target` | `5` | `70` in v1.5.4, back to `5` from v1.5.5 |
 | `--engine.persistence-backpressure-threshold` | `16` | `160` |
 
 Expect higher memory use, and a longer block replay after a crash or other unclean stop. Give the host more memory, or pass the old values on the command line if you want the previous behavior.
+</Aside>
+
+<Aside type="caution">
+**There is no v1.6.0.** base/base jumps from the v1.5.x line straight to v1.7.0, so plan a direct upgrade from v1.5.x when v1.7.0 is out. Any `v1.6.0-rc.*` tag is a release candidate only, and it does not belong on Base Mainnet or Base Sepolia. Moving to v1.7.0 does not switch on [Everest](/specifications/everest-overview/); that fork still has no activation date.
+
+**Strip the Flashblocks settings first.** Base stopped producing Flashblocks, and v1.7.0 drops the related options: it ignores `RETH_FB_WEBSOCKET_URL` and deletes the `--flashblocks-url` (alias `--websocket-url`), `--max-pending-blocks-depth`, and `--flashblocks.ping-interval` flags. A node launched with any of those flags will refuse to start. The [migration guide](/flashblocks/migrate-to-200ms-blocks/) lists every setting to clean up.
 </Aside>
 
 ## L1 Beacon Blob Retention
@@ -94,6 +100,17 @@ cargo build --profile release-symbols --package base-reth-node --bin base-reth-n
 ```
 
 A `release` build leaves the binary at `target/release/base-reth-node`. See [Configuration](/node-operations/configuration/#build-profiles) for the full profile table.
+
+## Consensus Peering
+
+New unsafe blocks reach `base-consensus` from the sequencer through [consensus-layer P2P gossip](/specifications/p2p/), well before the same blocks can be derived from L1. Your node stays near the chain tip only while it keeps consensus peers.
+
+With Flashblocks retired by Denim, gossip is now the fastest path for new blocks. Base runs no other block feed for nodes, so a node with zero consensus peers learns about blocks only through L1 derivation, and it trails the tip.
+
+- **Bootnodes:** the Base Mainnet and Base Sepolia consensus bootnodes are compiled into `base-consensus` and are always active. You do not have to set `BASE_NODE_P2P_BOOTNODES`; any ENRs you put there are added to the built-in list. Bootnodes only help with peer discovery.
+- **Trusted peers (v1.7.0 and later):** put a comma-separated list of consensus peers in `BASE_NODE_P2P_TRUSTED_PEERS`, as multiaddrs that end in `/p2p/<peer-id>` or as ENRs. The node dials these peers at startup, redials them after a disconnect, and never counts them against the peer limit or bans them on score. Both nodes must list each other. Releases before v1.7.0 have no static or trusted peer option.
+- **Advertised address:** at startup, `consensus-entrypoint` asks an external service for your public IP and advertises it as `BASE_NODE_P2P_ADVERTISE_IP`. On hosts with locked-down egress, NAT, or several network interfaces, that lookup can fail or pick the wrong address. In that case, set `BASE_NODE_P2P_ADVERTISE_IP` yourself in the network env file. If the lookup fails and the variable is empty, the node exits. A fixed advertise IP also stops the node from refreshing the address in its ENR.
+- **NAT:** the P2P listener must be reachable from the internet, but NAT is fine. Forward `BASE_NODE_P2P_LISTEN_TCP_PORT` and `BASE_NODE_P2P_LISTEN_UDP_PORT` to the host to accept inbound peers.
 
 ## Hardware Requirements
 

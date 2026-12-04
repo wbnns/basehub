@@ -45,6 +45,19 @@ These replacements are not equivalents. After Denim, nothing maps directly onto 
 
 The practical difference is one of timing rather than shape. A preconfirmation used to arrive ahead of the block that contained it. A 200ms canonical block arrives at the same cadence but already settled, so the read you make after migrating is a read of committed state.
 
+## Node operators
+
+Base Mainnet nodes need [base/base v1.5.1](https://github.com/base/base/releases/tag/v1.5.1) or newer, and Base Sepolia nodes need [v1.5.0](https://github.com/base/base/releases/tag/v1.5.0) or newer. The [latest release](https://github.com/base/base/releases/latest) is the best target. See [Deployment](/node-operations/deployment/).
+
+Delete these Flashblocks settings from your node:
+
+- The `RETH_FB_WEBSOCKET_URL` environment variable
+- `--flashblocks-url` (alias `--websocket-url`)
+- `--max-pending-blocks-depth`
+- `--flashblocks.ping-interval`
+
+Today they do nothing, since Base no longer produces Flashblocks. That changes with base/base v1.7.0: it no longer reads `RETH_FB_WEBSOCKET_URL` and drops the three flags outright, so a node that still passes any of them will not start after the upgrade.
+
 ## How far back history reaches
 
 The last row of that table is the one most likely to be missed, because nothing about it looks like a Flashblocks integration and nothing in the affected code has to change to break.

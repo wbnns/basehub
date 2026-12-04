@@ -28,8 +28,25 @@ The [configuration changelog](/network/configuration-changelog/) records every c
 **Blocks go out as soon as they are ready.** The sequencer seals a block and broadcasts it the moment the build finishes, instead of waiting for a fixed deadline. Peers therefore see each block earlier and have more of the 200ms window before the next build begins. If the readiness signal never arrives, the sequencer seals at a 150ms deadline. Broadcasting early does not alter a block's contents or timestamps.
 
 <Aside type="note">
-Both behaviors went live on Base Mainnet on November 13, 2026. Before that date, only validity transactions used the build-start snapshot.
+Both behaviors went live on Base Mainnet on November 13, 2026. Before that date, only validity transactions used the build-start snapshot. For a few days after Denim, standard transactions could still slip into a block mid-build. Base treated that as a bug and closed it with the November 13 change.
 </Aside>
+
+### Early broadcast timing
+
+Take a block `B` whose build starts at time `T`:
+
+| Time | What happens |
+| --- | --- |
+| `T` | The build of `B` begins and the pool snapshot is taken. Only transactions the builder already knows about can go into `B`. |
+| `~T+120ms` | A well-connected node usually has `B` by now. |
+| `T+150ms` | Fallback seal deadline, used only when the build-ready signal is late. |
+| `T+200ms` | The header timestamp of `B` (`timestampMs`). The build of `B+1` and its pool snapshot start here. |
+
+The gain is in reaction time. With the old fixed cutoff, `B` reached nodes at roughly `~T+230ms` to `T+250ms`, after `B+1` had already started at `T+200ms`, so the soonest a response could land was `B+2`. With early broadcast, `B` shows up near `~T+120ms`, which leaves a window of about `~80ms` to get a response into `B+1`. Market makers and searchers who act on the previous block's state get most of the benefit. Roughly `T+120ms` is the current lower bound for a single hop to the broadcast nodes; anything faster depends on work on the Base side.
+
+**Blocks can arrive "early."** The header timestamp (`timestamp` and `timestampMs`) marks when the block is scheduled to seal, which is `T+200ms`, not when its build began. Since `B` is gossiped once it is built, nodes often hold it before its own timestamp. That is normal and does not point to clock drift.
+
+**Aim for the snapshot, with margin.** A transaction targets `B+1` only if it reaches the builder before the `T+200ms` snapshot. Leaving your client in time is not enough: the submission path adds hops, and most of the delay is public-internet routing to the edge. A transaction sent just before the snapshot often misses it. A transaction that arrives at `T+1ms` waits for `B+1`, which starts at `T+200ms` and carries a header timestamp of `T+400ms`.
 
 **Validity transactions** enter the competition for a slot only when all of their predicates match. A matching predicate does not hold any block space for the transaction. See [Validity Transactions](/api-reference/validity-transactions/).
 

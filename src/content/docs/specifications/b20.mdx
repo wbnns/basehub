@@ -108,7 +108,7 @@ Two reserved IDs work without being created first:
 
 A malformed ID — one whose type byte exceeds `INTERSECT` — is treated as unauthorized rather than reverting. From Denim, the registry drops the invert flag (bit 63) before it reads the type byte. An inverted ID returns the opposite of its base when the base exists, and `false` when the base is unknown or malformed. A B20 token rejects any ID that does not exist in `updatePolicy`, so this empty-set behavior reaches only callers that query the registry with IDs they never checked. Store an ID only after `policyExists` confirms it.
 
-From [Denim](/specifications/denim-overview/), bit 63 gains a meaning of its own: it inverts the policy. An ID with that bit set authorizes exactly the accounts its base rejects, and it reads as `false` when the base does not exist. `invertedPolicyId(policyId)` toggles the bit. Until Denim activates, the same ID is simply malformed and denies everyone, so a slot bound to one changes behaviour at the fork. The [precompile reference](/api-reference/b20-precompiles/#arriving-with-denim) has the details.
+From [Denim](/specifications/denim-overview/), bit 63 gains a meaning of its own: it inverts the policy. An ID with that bit set authorizes exactly the accounts its base rejects, and it reads as `false` when the base does not exist. `invertedPolicyId(policyId)` toggles the bit. Before Denim activated, the same ID was simply malformed and denied everyone, so a slot bound to one changed behaviour at the fork block. The [precompile reference](/api-reference/b20-precompiles/#live-since-denim) has the details.
 
 <Aside type="caution">
 Any consumer that stores a policy ID (for example via `updatePolicy`) MUST check `policyExists(policyId)` at write time; skip it and the token can quietly bind to an unintended empty-set policy. `INTERSECT` is the worst version of that mistake: an ID that was never created authorizes every account, so a slot meant to restrict behaves like `ALWAYS_ALLOW` and nothing reverts to signal it.
@@ -352,7 +352,7 @@ Old versions are never edited. Each fork maps to one frozen implementation, and 
 Two practical consequences:
 
 - **Before a precompile's first fork**, its address holds no bytecode and no table entry, so it behaves like an empty account. A raw call to it succeeds and returns no data, which a caller expecting a return value will fail to decode. Tooling that checks for code at the target rejects it outright.
-- **Before a new selector's fork**, the precompile already exists but its active version does not know the selector, so the call reverts. `invertedPolicyId` before [Denim](/api-reference/b20-precompiles/#arriving-with-denim) is a live example.
+- **Before a new selector's fork**, the precompile already exists but its active version does not know the selector, so the call reverts. `invertedPolicyId` before [Denim](/api-reference/b20-precompiles/#live-since-denim) was an example.
 
 ## Roadmap
 

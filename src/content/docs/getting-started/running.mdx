@@ -116,7 +116,7 @@ Delete these settings from your node configuration if they are still there:
 - `--max-pending-blocks-depth`
 - `--flashblocks.ping-interval`
 
-They are ignored today. A later base/base release will drop them from the command line, and a node that still passes them may refuse to start after that upgrade. Requests with the `"pending"` block tag still work, but they now resolve to the latest canonical block. [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/) lists the replacement for each Flashblocks feature.
+They are ignored today. base/base v1.7.0 stops reading `RETH_FB_WEBSOCKET_URL` and removes the three flags, so a node that still passes any of them fails to start after that upgrade. Requests with the `"pending"` block tag still work, but they now resolve to the latest canonical block. [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/) lists the replacement for each Flashblocks feature.
 
 ## Historical Proofs RPCs
 
