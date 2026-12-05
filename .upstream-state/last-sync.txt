@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-04T04:03:33Z
+Generated 2026-12-05T04:02:17Z
 
-### base/base @ 248b83a
+### base/base @ 62e91c2
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
@@ -104,12 +104,12 @@ b5290df4e585e680a76ab4c9d6a8148c691f8c2a  build-on-base/issue-stablecoins/restri
 9c45a44f2627b02f280c79ec9b81a4ab6d61a607  build-on-base/ledgers/transfer
 b8891d8b24cfb7ac01f5eac31f75fb0d7f9365fa  build-on-base/ledgers/withdraw
 1ca02a48d26cf544f788998efcce7789fa47d8cf  build-on-base/overview
-89bf4f883a6151730773bdbe700276e6fb51fcef  build-on-base/run-a-local-devnet
-3782cd7b660aece9827880c68dfbf6c839af3dea  build-on-base/test-on-vibenet
+8be29268488e0e985717d253b5895efce51718ff  build-on-base/run-a-local-devnet
+b4ad509af7b060d2747721b90d8fb420c37cc630  build-on-base/test-on-vibenet
 f1d58876423c392e35a9a0c3848259d70373889f  get-started/accept-payments
 36ea1353026051531ab4cb076edab781ff2e5d4e  get-started/base
 fa8b18b27d5b2803a7f3199494c80fd4cc09b03c  get-started/base-batches
-6dcc31a5424953fff69642dc30d0f5584d3b1e80  get-started/base-chain
+8fd057edbe5a541a2da2a326840106fd293fa8f0  get-started/base-chain
 d9bba62b18a3766619f5a63407b7965ed92c77cd  get-started/base-ecosystem-fund
 338da69b1871d5582c540f9e88556238741be99b  get-started/builder-stack
 afe29a7dd3cb691819b78adfb7205f1178b25d4c  get-started/builders
@@ -123,9 +123,9 @@ b1e8a2de0731415f403bce742651012802288aac  get-started/get-funds
 77c8feb68cf629ca1e0bdb248aac666874511b0e  get-started/issue-stablecoins
 816f804164e7bd34771a41ae6e92555fb98e990a  get-started/make-a-transaction
 f0b50e9026da3535fa14bcd68d0ebaadf4f765ee  get-started/private-transactions
-5285b5e66c10be4adf02bdd7a013cfc1a60d6b10  get-started/resources-for-ai-agents
+311d07f656623df6dc2d55d50433d9ebf0f02f26  get-started/resources-for-ai-agents
 7f38acc263aedb17629d5f7b86b6359c8eefe927  get-started/sdks-and-apis
-ef42a1bf3169fd3afc1f799b8e2cba6f0a618817  index
+5fff24b80835eae7105f12e4226c44fe2e123cda  index
 c15f4b56f07fd4e52f1628745d756c18fd6b6dd7  sdks/base-anvil
 254b1061c78b900449c222ec0e29983863f00948  sdks/base-earn/api-reference/borrow
 86ec5200f563e5812acc4208505f148308b8b47d  sdks/base-earn/api-reference/claim
@@ -146,7 +146,7 @@ b576733176867804789286721aa4c36a94016ccf  sdks/base-earn/morpho-borrow
 41be7044a98d842b817006f8d39f62a66baac4f9  sdks/base-verify/overview
 6cb68ab918bd675732afaa652864b667c505594f  sdks/base-verify/verify-social-accounts
 a114aca405439f604cc533a2ca291e94e8a21f4e  sdks/base-verify/verify-users-onchain
-343cd61eefce095102f5a188e5865d33c940c3b7  sdks/migrated-products
+73abf9f78f73fc6c8999db0d0f4d2fd2fef83dd3  sdks/migrated-products
 42ad598b5a3d69f349d4a2b72e7bb12d22c38c2d  sdks/overview
 bad6fd1526dac2fbbde20bbfce510ea5c4333e49  sdks/tokenized-stocks/api-reference/get-corporate-action
 3c99696cf0ed8d81299606ee0fc424aa4a3a3495  sdks/tokenized-stocks/api-reference/get-token-icon
@@ -162,7 +162,7 @@ f2721368041ad527f4c87b3cbeb917c0bb06786d  sdks/tokenized-stocks/overview
 14e181eddbb092a5ea78bcf255d3c44955eab227  specifications/b20/concepts/multipliers
 8318fd5b6769919ee36e8facd94df57bb6d9989f  specifications/b20/concepts/policies
 a000a751cbaae0b9d3a2b8f64ffbdcf17331bcc4  specifications/b20/concepts/roles-and-pause
-31b0508881c2fc80f18a1058f39d1db032fd80a5  specifications/b20/concepts/token-types
+ec6501ed7e3add91a5f5bccff2da6d775944bbad  specifications/b20/concepts/token-types
 bb141a0774f741800713bdfab113f2a8ab7fbe3f  specifications/b20/index
 ca342e2c72c88719de3d0e90acacc7f85240b7d5  specifications/b20/introduction
 e09b837a363e050b214bf39d88dc983990297b9f  specifications/b20/reference/constants
@@ -217,7 +217,7 @@ db87c306dc00e84ebff1da637e6cb480518266f2  specifications/security/security-counc
 b2685e6c3817b118375b16dcb816eb461e1c6d0a  specifications/transactions/network-fees
 cdefc122e47caeda7b575d9615190fbd9827a7cf  specifications/transactions/throughput-and-limits
 f96135da3267de2557f141fac05de941490a1489  specifications/transactions/transaction-finality
-a5ac01127449535dfc6d40bdd2216e2edea6cef6  specifications/transactions/transaction-ordering
+22d62942aeea93d05331b7ec13f9f9426f9da1d1  specifications/transactions/transaction-ordering
 b8a5f6690910682ef7c058ecbc53e3d1ce1daa0d  specifications/transactions/troubleshooting-transactions
 44a43dc3023f967df3e7587895a092244fc35124  upgrades/azul/exec-engine
 5d5cbfc504e14864749ff57c90c997e332aaa856  upgrades/azul/node-upgrade

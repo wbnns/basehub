@@ -321,7 +321,17 @@ An open-ended store of issuer-set on-chain metadata, addressed by key.
 
 A fiat-backed carveout with locked decimals. The decimal count is fixed at `6` and isn't configurable.
 
-It adds `currency()`, returning an ISO-style currency code (`"USD"`, `"EUR"`, and the like). That code is set once at creation through `B20StablecoinCreateParams.currency`, limited to the characters `A`-`Z`. It's self-declared and isn't checked against any outside registry.
+It adds `currency()`, returning an ISO-style currency code (`"USD"`, `"EUR"`, and the like). That code is set once at creation through `B20StablecoinCreateParams.currency`, limited to the characters `A`-`Z`. It's self-declared and isn't checked against any outside registry. Leaving the code empty fails with `MissingRequiredField`, and any byte outside `A`-`Z` fails with `InvalidCurrency`. (On the Asset side, a `decimals` value outside `[6, 18]` fails with `InvalidDecimals`, and reusing an occupied `(variant, sender, salt)` address fails with `TokenAlreadyExists` for either variant.)
+
+#### Holding stablecoins from more than one issuer
+
+Two B20 stablecoins that report the same `currency()` are still two unrelated assets, each governed by its own issuer. Wallets, apps, and payment flows that touch several issuers' coins need to keep that in mind:
+
+- **Same interface, not the same money.** Every B20 stablecoin speaks the same ERC-20 surface plus `currency()`. That common shape says nothing about whether one token can stand in for another.
+- **Policies are per token.** Each token runs its own sender, receiver, and executor policy checks, so an address that may hold issuer A's coin can still be refused by issuer B's. Before sending, call `isAuthorized` on the Policy Registry against the target token's policy.
+- **Policies can also be shared.** Because policies live in the Policy Registry rather than inside a token, more than one token can point at the same policy ID. Editing that policy changes the rules for every token that references it.
+- **No swap built in.** Nothing in the B20 interface converts one issuer's stablecoin into another's.
+- **Redeem with the issuer.** Turning a token back into fiat happens with the issuer of that particular token: the holder hands the tokens back and the issuer burns them. B20 offers no path for one issuer to redeem a token issued by someone else.
 
 ## Precompile addresses
 
