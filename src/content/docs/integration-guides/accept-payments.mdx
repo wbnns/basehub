@@ -2,6 +2,7 @@
 title: Accept Payments
 description: The onchain payment lifecycle on Base — direct USDC and B20 checkout, the Commerce Payments Protocol for charge, authorize, capture, void, and refund, x402 for APIs and agents, payouts, and reconciliation.
 sources:
+- docs.base.org:build-on-base/accept-payments/charge-for-an-api
 - base/docs:docs/build-on-base/accept-payments/make-a-simple-payment.mdx
 - base/docs:docs/build-on-base/accept-payments/request-a-payment.mdx
 - base/docs:docs/build-on-base/accept-payments/authorize-a-payment.mdx
@@ -341,6 +342,13 @@ The wrapper automates negotiation, not trust. Whatever the service returns is un
 <Aside type="caution">
 The public x402.org facilitator is a testnet facility. Mainnet needs a production facilitator, protected signing keys, spend caps that hold durably across processes rather than per-process counters, and outright rejection of schemes or assets you did not plan for.
 </Aside>
+
+Going live on mainnet comes down to four checks:
+
+- **Pick a facilitator that serves mainnet.** That can be a hosted one such as the [CDP Facilitator](https://docs.cdp.coinbase.com/x402/seller/facilitator), one you run yourself, or [self-facilitation](https://github.com/x402-foundation/x402/tree/main/examples/typescript/servers/self-facilitation) inside the resource server. The CDP option handles the `exact`, `upto`, and `batch-settlement` schemes on Base mainnet, runs OFAC and KYT screening, and needs a CDP API key.
+- **Point the route at mainnet.** Use `eip155:8453` as the `network`, and make `payTo` an address you control on mainnet.
+- **Know which token a price means.** A dollar price like `"$0.01"` turns into USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`) on Base and settles via EIP-3009 `transferWithAuthorization`. Any other ERC-20 settles via Permit2.
+- **Ask the facilitator what it supports.** Its supported endpoint has to list `eip155:8453` together with the scheme your route relies on.
 
 ## Charge on a schedule
 

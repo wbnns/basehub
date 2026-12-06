@@ -1,6 +1,6 @@
 ## Upstream snapshot
 
-Generated 2026-12-05T04:02:17Z
+Generated 2026-12-06T04:02:24Z
 
 ### base/base @ 62e91c2
 
@@ -61,29 +61,29 @@ cb873a5506ffc464ec5346f42b3a565f4c52713f  base-chain/specs/reference/b20/changel
 0dc88a1935070354181961fc91ff2a234a0e253a  base-chain/specs/reference/b20/changelog/03-denim-b20-token-receiver
 656f29e7bf361e98816de4724c3c8b5dae5f5fc4  base-chain/specs/reference/b20/changelog/03-denim-b20-transfer-executor-enforcement
 861ab92232d9af975ab7b18e93344890dd7226d0  base-chain/specs/reference/b20/changelog/03-denim-policyregistry-not-policy
-56016c41ce2673e8d5748a699caf4f8fde2f7711  build-on-base/accept-payments/authorize-a-payment
-05ec693185b23e63adee4942e89adebbcf7ee700  build-on-base/accept-payments/batch-high-frequency-payments
-766436ec2ad2a44236a8cc95645fbddfc0fec16d  build-on-base/accept-payments/call-a-paid-service
-8f205ecc0f55af480ad6add71c1a6190b1969a74  build-on-base/accept-payments/capture-an-authorization
-9a53a4a5464303a19d0f70a57ada2490bbba8f5e  build-on-base/accept-payments/charge-for-an-api
-f3e712974cedc93edd51c3dd7d95f8f82d349832  build-on-base/accept-payments/charge-on-a-schedule
-737498e4bb54f53623e48bd6f9b0f5921e7dc695  build-on-base/accept-payments/make-a-simple-payment
-48204316140a5a353fab8152a4e9ac66a697cd58  build-on-base/accept-payments/reconcile-payments
-18bae35364e89ae1ad2ca9b9ff61b80c0ffbcbf4  build-on-base/accept-payments/refund-a-payment
-93f05a13a68f2c27dfc8d87c261723c2214221b3  build-on-base/accept-payments/request-a-payment
-31d0f2b6859aa57d343c66e92a3b165a7ef6f86f  build-on-base/accept-payments/send-a-payout
-d095932935fcd2e22477955b76bb096f1a29aaee  build-on-base/accept-payments/settle-usage-based-payments
-a2f3067bb6b8603bfd8b371e19b25aea730a460c  build-on-base/accept-payments/split-a-payment
-569da15601dacf31fedec46f1ab40dadfd91cb93  build-on-base/accept-payments/verify-a-payment
-af0750b77d23c13938a5fe68e9d344699a8745f5  build-on-base/accept-payments/void-an-authorization
-798597fa62232e094602201590bbc0c6e33a42d4  build-on-base/accept-payments/watch-for-payments
+e05b0735dc37d1b0d28cccd24d147e65f50d4de5  build-on-base/accept-payments/authorize-a-payment
+b21f91498d470cfe72869b4a27c79cfd8ceb8afb  build-on-base/accept-payments/batch-high-frequency-payments
+3cb217f2308db066de411622763d213f67cc8afa  build-on-base/accept-payments/call-a-paid-service
+38ea0972593816e1d6636a3d6f41378603ac6b4a  build-on-base/accept-payments/capture-an-authorization
+cb55481e4dff0a374375c43f1c112e5ac80118b8  build-on-base/accept-payments/charge-for-an-api
+afcd36fb739e8903e8142ff2887a942f7bab2e20  build-on-base/accept-payments/charge-on-a-schedule
+537fa6f13c56b4c01c2d9045189d5c017445d299  build-on-base/accept-payments/make-a-simple-payment
+25b7eb665d15b733b7c6a39c24bc408e3d83804c  build-on-base/accept-payments/reconcile-payments
+e9e24328c5fc09d172f07939bc6674b7710de968  build-on-base/accept-payments/refund-a-payment
+22bdd5fe0eee069af29a292e23693a287ffc6c8d  build-on-base/accept-payments/request-a-payment
+dc61adba54b36790d48bf12bdba3550c29c8f0ac  build-on-base/accept-payments/send-a-payout
+9e18c42824770c9bb9692e5732a958a5ea3cd3c8  build-on-base/accept-payments/settle-usage-based-payments
+e66aa3285f58601363b92e5525b5a0308750a565  build-on-base/accept-payments/split-a-payment
+fe887c07821f8b757c44692372f9f0db77eb8d98  build-on-base/accept-payments/verify-a-payment
+477117a81f9f721b430ac77825e5c717d8072044  build-on-base/accept-payments/void-an-authorization
+98539b06ddd3bf364fd00a4b10e87fbf10b96cf5  build-on-base/accept-payments/watch-for-payments
 7c6d202b0ef2a0e044bb086cbf33871613910227  build-on-base/assign-user-attributes
 cee386be89559abdac9eb003915fad9936732752  build-on-base/deploy-a-smart-contract
 167fbe08da34094225de97428e04983400b6885d  build-on-base/integrate-defi/integrate-borrowing
 d0efa89787dbc71a73de19771fcf848cbd30d066  build-on-base/integrate-defi/integrate-earn-product
-4f7c18cbd38d52593654f746368e548b76b14f23  build-on-base/integrate-defi/integrate-lending
+7db41474a8e45d7f4cfe9eec202fff541cdd0dc7  build-on-base/integrate-defi/integrate-lending
 7e866a37aba3356302513355c4292862d740f482  build-on-base/integrate-defi/integrate-trading
-e594ee9eeb897e155c610e5eab5263bbe6e22caf  build-on-base/integrate-defi/list-tokenized-stocks
+c144de2c9142454a9b00bb037ef03c8256b42476  build-on-base/integrate-defi/list-tokenized-stocks
 69f8ae5042cd173e3ac7546241994dfbabfb45f1  build-on-base/issue-rwa/announce-a-distribution
 8b2a50bbad434abfd65659e24cf0c1878dd1363e  build-on-base/issue-rwa/apply-a-multiplier
 f01d5ab1255fddce6a28b0b2dbfc1ce04f4433a3  build-on-base/issue-rwa/create-an-asset-token
@@ -106,7 +106,7 @@ b8891d8b24cfb7ac01f5eac31f75fb0d7f9365fa  build-on-base/ledgers/withdraw
 1ca02a48d26cf544f788998efcce7789fa47d8cf  build-on-base/overview
 8be29268488e0e985717d253b5895efce51718ff  build-on-base/run-a-local-devnet
 b4ad509af7b060d2747721b90d8fb420c37cc630  build-on-base/test-on-vibenet
-f1d58876423c392e35a9a0c3848259d70373889f  get-started/accept-payments
+b5602d2031b3dbdb1189631a576ccaf0c81f6741  get-started/accept-payments
 36ea1353026051531ab4cb076edab781ff2e5d4e  get-started/base
 fa8b18b27d5b2803a7f3199494c80fd4cc09b03c  get-started/base-batches
 8fd057edbe5a541a2da2a326840106fd293fa8f0  get-started/base-chain
@@ -289,6 +289,7 @@ Unm7vkJ9Mn9HUiAmMzA1	Flashblocks Deep Dive: How we made Base 10x faster	Tue, 09 
 
 ### base-l2.statuspage.io RSS
 
+https://base-l2.statuspage.io/incidents/314ld3l8pm1w	Base Mainnet withdrawal delays	Sat, 05 Dec 2026 22:24:50 +0000
 https://base-l2.statuspage.io/incidents/jsf2p1dd999d	Base Sepolia testnet block production delays	Tue, 17 Nov 2026 20:30:53 +0000
 https://base-l2.statuspage.io/incidents/9jdt5jc1ylry	Delayed transaction inclusion on Base Mainnet	Mon, 09 Nov 2026 20:08:50 +0000
 https://base-l2.statuspage.io/incidents/js0n0438q6l4	Mainnet: Base Denim Upgrade - November 5th	Mon, 09 Nov 2026 19:45:11 +0000
@@ -313,4 +314,3 @@ https://base-l2.statuspage.io/incidents/t8rgbdb6bfds	Node Peering Stability on B
 https://base-l2.statuspage.io/incidents/lj9f7jhbb2ys	Base Mainnet Withdrawal Delay	Sun, 31 May 2026 03:38:45 +0000
 https://base-l2.statuspage.io/incidents/64vlxm4l3lb2	Mainnet: Base Azul Upgrade - May 28th	Thu, 28 May 2026 20:00:10 +0000
 https://base-l2.statuspage.io/incidents/0h468wjw300f	Delayed Transactions	Thu, 14 May 2026 05:04:08 +0000
-https://base-l2.statuspage.io/incidents/xv19bh0l2dvp	Elevated latency on Sepolia RPC	Wed, 13 May 2026 16:52:41 +0000

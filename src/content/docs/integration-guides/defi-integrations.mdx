@@ -2,6 +2,7 @@
 title: DeFi Integrations
 description: Adding swaps, lending, borrowing, and vault-based earn to an app on Base — the 0x AllowanceHolder flow, approval hazards, and what a safe position UI has to show before a user signs.
 sources:
+- docs.base.org:build-on-base/integrate-defi/integrate-lending
 - base/docs:docs/build-on-base/integrate-defi/integrate-trading.mdx
 - base/docs:docs/build-on-base/integrate-defi/integrate-lending.mdx
 - base/docs:docs/build-on-base/integrate-defi/integrate-borrowing.mdx
@@ -40,6 +41,19 @@ Lending is a supply call against a market the protocol defines. Your app prepare
 <Aside type="caution">
 Supply rates are variable, not quoted. Withdrawals depend on the market having liquidity when the user wants out, which is a condition no interface can promise. Every integration also inherits the protocol's own risk, its oracle's risk, and whatever the approval you requested allows. Display the current terms and simulate the exact transaction before asking for a signature.
 </Aside>
+
+### Lending through the Base Earn API
+
+Base now offers a hosted route into third-party vaults: the [Base Earn API](https://docs.base.org/sdks/base-earn/overview). Your backend asks it for unsigned transactions, and the user's wallet approves and sends them. The API never signs anything and never takes custody. It is a developer preview, and the Morpho and Upshift vaults behind it are in early access.
+
+Start from `GET /lend/vaults?network=base` and select the vault your app has approved by its `vaultId`, rather than taking whatever the catalog lists first. The vault's `withdrawalMode` tells you how the user gets out:
+
+| Provider | Asset | `withdrawalMode` | How to exit |
+| --- | --- | --- | --- |
+| Morpho | USDC | `synchronous` | A single `POST /lend/withdraw` that names an asset amount and a `maxSlippageBps`. There is no queue and no claim. |
+| Upshift | cbXRP | `queued` | `POST /lend/request-withdraw` for a number of shares, then `POST /lend/claim` once the claim date arrives. |
+
+Discovery, position reads, and deposits work the same way for both providers. The exit calls do not mix: an Upshift vault sent to `/lend/withdraw`, or a Morpho vault sent to the queued calls, comes back as a `400`. Amounts travel as atomic-unit strings, so take the asset's decimals from the vault record before you build one.
 
 ## Borrowing against collateral
 
