@@ -2,6 +2,8 @@
 title: B20 Issuer Operations
 description: Day-two controls for a live B20 token — seizing and recovering a blocked balance, cancelling units, limiting who may initiate transfers, announcing holder-impacting changes, and scheduling multiplier updates.
 sources:
+- docs.base.org:build-on-base/issue-stablecoins/recover-funds
+- docs.base.org:build-on-base/issue-rwa/seize-and-cancel-units
 - base/docs:docs/build-on-base/issue-stablecoins/recover-funds.mdx
 - base/docs:docs/build-on-base/issue-stablecoins/block-an-account.mdx
 - base/docs:docs/build-on-base/issue-rwa/seize-and-cancel-units.mdx
@@ -15,7 +17,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 [Launching a B20 token](/integration-guides/launch-a-b20-token/) gets a balance onchain. This page covers what an issuer does after that: taking a balance back under a legal hold, cancelling units, deciding who may move tokens, and telling holders about changes before they land. The call-level reference is in [B20 precompiles](/api-reference/b20-precompiles/). The rules behind each check are in the [B20 specification](/specifications/b20/).
 
-Each control below is tied to a fork. Beryl and Cobalt controls are live on Mainnet and Sepolia. Denim controls are not live yet.
+Each control below is tied to a fork. Beryl, Cobalt, and Denim controls are all live on Mainnet and Sepolia.
+
+Upstream's issuer walkthroughs pin their code samples to `base-std@1505323` (a commit, not the `v1.0.0` tag), `viem@2.55.11`, and Base Foundry `v1.1.1`. Match those versions if you copy their examples, since the interfaces on the moving branch differ from the tagged release.
 
 | Control | Available from | Variants |
 |---|---|---|

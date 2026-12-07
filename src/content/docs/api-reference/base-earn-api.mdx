@@ -1,0 +1,157 @@
+---
+title: Base Earn API
+description: Reference for the Base Earn API at api.base.org — vault discovery, position and earnings reads, deposit and withdrawal call batches for Morpho and Upshift, queued redemptions, the upcoming Morpho Borrow endpoint, and error codes.
+sources:
+- docs.base.org:sdks/base-earn/overview
+- docs.base.org:sdks/base-earn/concepts
+- docs.base.org:sdks/base-earn/call-the-api
+- docs.base.org:sdks/base-earn/execute-calls
+- docs.base.org:sdks/base-earn/morpho-borrow
+- docs.base.org:sdks/base-earn/lend-example
+- docs.base.org:sdks/base-earn/faq
+- docs.base.org:sdks/base-earn/errors
+- docs.base.org:sdks/base-earn/api-reference/list-vaults
+- docs.base.org:sdks/base-earn/api-reference/get-vault
+- docs.base.org:sdks/base-earn/api-reference/list-positions
+- docs.base.org:sdks/base-earn/api-reference/get-position
+- docs.base.org:sdks/base-earn/api-reference/get-earnings
+- docs.base.org:sdks/base-earn/api-reference/deposit
+- docs.base.org:sdks/base-earn/api-reference/withdraw
+- docs.base.org:sdks/base-earn/api-reference/request-withdraw
+- docs.base.org:sdks/base-earn/api-reference/get-redemption
+- docs.base.org:sdks/base-earn/api-reference/claim
+- docs.base.org:sdks/base-earn/api-reference/borrow
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The Base Earn API is an HTTP service that prepares lending and borrowing transactions for third-party protocols on Base. Your backend sends it a request, and it returns an unsigned batch of calls. The user's own wallet reviews, signs, and submits that batch. Base never holds keys or funds: the protocol contracts hold the deposits, and the user keeps the wallet they already use. For the product-level view of where this fits, see [DeFi Integrations](/integration-guides/defi-integrations/).
+
+<Aside type="caution">
+The API is a developer preview. Morpho Earn and Upshift Earn are in early access. Morpho Borrow and Aave v4 are not live yet. Yields float, deposits carry protocol risk, exits depend on available liquidity, and borrowing adds liquidation risk.
+</Aside>
+
+## Providers
+
+| Provider | Status | Product |
+| --- | --- | --- |
+| Morpho Earn | Early access | USDC yield through the steakUSDC vault. |
+| Upshift Earn | Early access | cbXRP yield through a curated vault (Clearstar cbXRP, share token upXRP). |
+| Morpho Borrow | Coming soon | Borrow a Morpho Blue market's loan asset against collateral. |
+| Aave v4 | Coming soon | Collateral-backed borrowing. No release date, and not part of the Morpho launch. |
+
+## Access
+
+```text
+https://api.base.org
+```
+
+Every path below hangs off this base URL (the lend routes live under `/earn/v1`). There is no API key and no account. Reads need nothing at all. Every write must carry your app's `builderCode` from [Base Dashboard](https://dashboard.base.org); see [Builder Codes](/integration-guides/builder-codes/). `GET` routes take query parameters, and `POST` routes take a JSON body.
+
+The `address` field is always the end user's wallet. It becomes `from` in the batch the API hands back, so nothing the API returns can move funds until that wallet signs.
+
+## Endpoints
+
+| Endpoint | Required parameters | Providers | Purpose |
+| --- | --- | --- | --- |
+| `GET /earn/v1/lend/vaults` | `network=base` | All | Catalog of supported vaults in `vaults[]`. |
+| `GET /earn/v1/lend/vaults/{vaultId}` | `vaultId` (path) | All | One vault with live state and `sharePrice`. |
+| `GET /earn/v1/lend/positions` | `address` | All | Every position an address holds. |
+| `GET /earn/v1/lend/vaults/{vaultId}/positions/{address}` | `vaultId`, `address` (path) | All | One position, plus reward data. |
+| `GET /earn/v1/lend/vaults/{vaultId}/earnings/{address}` | `vaultId`, `address` (path); optional `period` | All | Return to date, return for a window, claimable rewards, current value. |
+| `POST /earn/v1/lend/deposit` | `address`, `vaultId`, `assets`, `builderCode` | All | Build a deposit. |
+| `POST /earn/v1/lend/withdraw` | `address`, `vaultId`, `assets`, `maxSlippageBps`, `builderCode` | Morpho | Build a one-step withdrawal. |
+| `POST /earn/v1/lend/request-withdraw` | `address`, `vaultId`, `shares`, `builderCode` | Upshift | Queue shares for redemption. |
+| `GET /earn/v1/lend/redemptions` | `address`, `vaultId`, `claimDate` | Upshift | Check whether a queued redemption can be claimed now. |
+| `POST /earn/v1/lend/claim` | `address`, `vaultId`, `claimDate`, `builderCode` | Upshift | Build the payout of a matured redemption. |
+| `POST /earn/v1/borrow/morpho/transact` | `address`, `productId`, `debtMarketAssetId`, `netAmount`, `builderCode` | Morpho | Borrow, optionally adding collateral. Coming soon. |
+
+```bash
+curl "https://api.base.org/earn/v1/lend/vaults?network=base"
+```
+
+## Reading vaults and positions
+
+Choose a vault by the `vaultId` your app has approved. Do not take the first catalog row. The vault in the catalog is the thing to use even when it routes funds into another vault underneath: its share token is the user's position, so never swap in an underlying strategy address.
+
+- **Morpho (steakUSDC):** `vaultId` `01a23de5-1ff9-7bbd-af0d-f534e0ea628b`. The `vaultAddress` and the share token are both `0x0C7Bca9e3DD98396fFFF130E5E03097e3701e815`, and shares use 18 decimals. The Base Earn wrapper takes 0% performance and 0% management fees, but the Steakhouse USDC curator fee underneath still applies.
+- **Morpho fields:** `metrics` carries APY but no TVL. Morpho rows leave out `assetsAfterFee`, `depositsPaused`, `withdrawalsPaused`, and `redemptionLagSeconds`. The get-vault response adds `totalAssets` and `totalSupply`.
+- **Upshift fields:** the vault record reports `redemptionLagSeconds`, `depositsPaused`, and `withdrawalsPaused`. Read them each time rather than caching them.
+- **Positions:** a position reports both the shares held and what they are worth now. An address with nothing in a vault still gets `200`, with `"0"` for `shares` and `assets`. Only Morpho has reward data. Upshift returns `rewardsAvailable: false`.
+- **Earnings:** `period` takes `lifetime` (the default), `7d`, `30d`, or `custom`. A `custom` window needs `start` and accepts `end`, both RFC 3339 timestamps in whole seconds. Passing `start` or `end` with any other period is a `400`. Earnings rely on third-party tracking, so a brand-new position may have none yet.
+
+<Aside type="note">
+Across every response, a field that is missing means "unknown", not zero. An absent fee field does not mean the vault is free, and an absent pause flag does not mean it is open.
+</Aside>
+
+## Amounts
+
+Every amount, in requests and in responses, is a positive decimal string in the token's smallest unit, capped at `uint256`. `"1000000"` is 1 USDC, and also 1 cbXRP, since both use 6 decimals. Floats, scientific notation, and human-readable decimals are rejected. Share tokens can use different decimals from the asset, so read both from discovery.
+
+## Lending flows
+
+The `withdrawalMode` on each vault decides how the user exits. The two modes do not mix: sending a vault to the other mode's endpoints returns `400`.
+
+| | Morpho (`synchronous`) | Upshift (`queued`) |
+| --- | --- | --- |
+| Deposit | `POST /lend/deposit` with `assets` | Same |
+| Exit request | `POST /lend/withdraw` with `assets` and `maxSlippageBps` | `POST /lend/request-withdraw` with `shares` |
+| Wait | None | `redemptionLagSeconds`, keyed to a UTC date |
+| Check | — | `GET /lend/redemptions` |
+| Payout | Included in the withdraw | `POST /lend/claim` |
+
+**Deposits.** The deposit route uses an approve-then-deposit path. It takes no `maxSlippageBps` and applies no slippage guard, so never show the estimated share count as a guaranteed minimum. Keep every approval and call it returns.
+
+**Morpho withdrawals.** Name the amount in asset units, not shares. `maxSlippageBps` is required, an integer from `0` to `9999`: `0` means no tolerance at all, and `50` means 0.5%. The upper bound is a limit, not advice. Ask the user for their tolerance. Even without a queue, a withdrawal can still fail if the vault lacks liquidity.
+
+**Upshift withdrawals.** Read the share balance from the positions route, then queue those shares with `request-withdraw`. The batch is normally an approve on the share token followed by `requestRedeem`. The response gives an `estimatedClaimDate` worked out at the current block. The real queue date is the mined block's timestamp plus the lag, which can tip over into the next UTC day, so take it from the receipt and store it. Poll `GET /lend/redemptions` with that `claimDate` (`YYYY-MM-DD`). Its `claimable` flag simulates the claim right now, and when it is `false`, `problem` says why: not matured yet, nothing queued on that date, or the vault is paused. Once it is claimable, `claim` pays out everything queued for that date to `address`. The vault also has a paid instant-redeem path, but the API does not expose it.
+
+## Executing the returned batch
+
+Write routes return an unsigned call batch in the style of [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792): `version`, `from`, `chainId`, and an ordered `calls[]`, where each call has `to`, `data`, and a decimal-wei `value`. The lend routes currently return zero value. Some batches also carry `atomicRequired` and `capabilities`, including a `capabilities.dataSuffix` with your builder attribution.
+
+1. Confirm the connected account equals `from` and is on Base Mainnet (chain ID `8453`, `0x2105`).
+2. Show the user the action, the assets, the approvals, and the risks. Check that they have the tokens and the gas.
+3. Pass through any capabilities and the atomic flag untouched. Keep the attribution suffix. Never drop fields to get a wallet to accept the batch, and never rewrite targets or calldata.
+4. Wait for success, stop at the first failure, then reload positions. A `200` from the API is not a finished deposit or withdrawal.
+
+The API checks chain state when it builds the batch, but balances, prices, and liquidity can move before the transaction lands. Ask for a fresh batch if the user waits before signing. Lend batches with no atomic requirement can run one call at a time from a plain EOA, waiting for each receipt. A batch that requires atomicity must go to a wallet that can honor it. Do not fall back to sending calls one by one. If an approval lands but a later call fails, inspect the state and request a new batch instead of replaying the old one. When calling JSON-RPC directly, convert the decimal `value` to a hex quantity.
+
+## Morpho Borrow (coming soon)
+
+`POST /earn/v1/borrow/morpho/transact` will build a batch that borrows a Morpho Blue market's loan asset against collateral the user already posted, or adds collateral and borrows in the same batch. To add collateral, send both collateral fields, including `collateralMarketAssetId`. To borrow against existing collateral, omit both. `productId`, `debtMarketAssetId`, and `collateralMarketAssetId` are API identifiers that you get for each supported market. They are not token addresses or onchain market IDs, and a lend `vaultId` will not work here. Earn deposits do not count as collateral.
+
+Every borrow pays a fixed origination fee of 25 bps. The fee is computed on the net proceeds, rounded down, and added to the debt rather than taken out of what the user receives. Interest then accrues on the gross amount:
+
+```text
+feeAmount = floor(netAmount × 25 / 10000)
+grossDebtAmount = netAmount + feeAmount
+```
+
+| Response field | Meaning |
+| --- | --- |
+| `netAmount` | What the user's wallet receives. |
+| `feeAmount` | The origination fee added to the debt. |
+| `grossDebtAmount` | Net plus fee for this action (not the wallet's total debt). |
+| `feeRateBps` | `25` |
+| `feeRecipient` | `0x93e6E5386225aFd0965d20162F819827cdD6C524` |
+| `atomicRequired` | `true`. The batch must run as one atomic unit. There is no sequential fallback. |
+
+Hand only the wallet envelope to the wallet, not the fee fields. The borrow route does not list markets, read positions, repay, or withdraw collateral. Your app needs its own Morpho integration for those, and it must keep showing collateral, accrued debt, and distance to the liquidation threshold (LLTV). Base Earn does not watch or defend positions after they open. When closing a position, repay the accrued debt, not the original `netAmount`.
+
+## Errors
+
+Errors come back with `errorType`, `errorMessage`, and `correlationId`. Quote the correlation ID when you report a problem. Never sign a batch after an error.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Bad address, amount, date, or missing field; wrong provider for the route; missing or invalid `maxSlippageBps`. |
+| `403` | The operation is not permitted. |
+| `404` | Unknown vault, product, or route. |
+| `405` | Wrong HTTP method. |
+| `422` | A protocol precondition failed: not enough funds, no liquidity, vault not ready, or a claim that has not matured. |
+| `429` | Rate limited. Back off and follow any retry hint. |
+| `500` | Server failure. Include the correlation ID. |
+| `503` | Temporarily unavailable. Retry with backoff. |
+
+Fix `400` and `422` causes before you retry. After any failure, reload the position and request a new batch.

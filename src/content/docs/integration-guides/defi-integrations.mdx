@@ -53,7 +53,7 @@ Start from `GET /lend/vaults?network=base` and select the vault your app has app
 | Morpho | USDC | `synchronous` | A single `POST /lend/withdraw` that names an asset amount and a `maxSlippageBps`. There is no queue and no claim. |
 | Upshift | cbXRP | `queued` | `POST /lend/request-withdraw` for a number of shares, then `POST /lend/claim` once the claim date arrives. |
 
-Discovery, position reads, and deposits work the same way for both providers. The exit calls do not mix: an Upshift vault sent to `/lend/withdraw`, or a Morpho vault sent to the queued calls, comes back as a `400`. Amounts travel as atomic-unit strings, so take the asset's decimals from the vault record before you build one.
+Discovery, position reads, and deposits work the same way for both providers. The exit calls do not mix: an Upshift vault sent to `/lend/withdraw`, or a Morpho vault sent to the queued calls, comes back as a `400`. Amounts travel as atomic-unit strings, so take the asset's decimals from the vault record before you build one. The full endpoint list, request fields, and error codes are on the [Base Earn API](/api-reference/base-earn-api/) reference page.
 
 ## Borrowing against collateral
 
