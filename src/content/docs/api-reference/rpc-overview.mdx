@@ -53,7 +53,7 @@ Base nodes implement the standard Ethereum namespaces plus a small set of Base-s
 - **`web3`** — client identification (`web3_clientVersion`).
 - **`debug`** — replay and tracing utilities for deep transaction inspection. Computationally expensive; availability depends on the node provider.
 - **`txpool`** — inspection of the local mempool.
-- **`base`** — Base-specific helpers, including pre-confirmation status checks (`base_transactionStatus`).
+- **`base`** — Base-specific helpers, such as the mempool status check `base_transactionStatus` (served by your own node or a provider, not by the public endpoints).
 - **Flashblocks** — pre-confirmation methods (`eth_simulateV1`) and WebSocket streams (`newFlashblockTransactions`, `pendingLogs`, `newFlashblocks`). The streaming subscriptions need a WebSocket-enabled node provider.
 - **`optimism`** — rollup-node methods served by the consensus client rather than the execution layer, including `optimism_outputAtBlock` for retrieving an L2 output root.
 

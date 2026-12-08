@@ -1,20 +1,17 @@
 ---
 title: eth_call
-description: Executes a read-only message call against Base state without broadcasting a transaction; pair with pending on Flashblocks for pre-confirmed reads.
+description: Runs a read-only message call against Base state without broadcasting a transaction.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_call.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_call
 ---
 
-import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
 Runs a message call immediately against node state without broadcasting a transaction or consuming on-chain gas. Use it to read contract state or simulate calls.
 
-<Aside type="tip">
-**Flashblocks:** call `https://mainnet.base.org` with `"pending"` to simulate against the current pre-confirmed block state, refreshed every ~200ms.
-</Aside>
-
-<Aside type="note">
-**`eth_call "pending"` block context on Flashblocks nodes:** block-context properties (`block.number`, `block.timestamp`, `block.basefee`) may reflect a block several behind tip due to how nodes cache historical Flashblocks. See the [Flashblocks FAQ](/flashblocks/faq/#why-does-eth_call-pending-report-a-block-context-several-blocks-behind-tip) for details.
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. The `"pending"` tag is still accepted, but it no longer reflects Flashblocks pre-confirmation state. Call against `"latest"` for the newest canonical state. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
 </Aside>
 
 ## Parameters
@@ -36,7 +33,7 @@ The transaction call object.
 
 ### `block` (string, required)
 
-Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Pass `"pending"` to call against pre-confirmed state.
+Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`.
 
 ## Returns
 
@@ -53,9 +50,6 @@ Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earl
 ## Example
 
 ### Request
-
-<Tabs>
-  <TabItem label="Standard (latest)">
 
 ```bash
 curl https://mainnet.base.org \
@@ -74,30 +68,6 @@ curl https://mainnet.base.org \
     "id": 1
   }'
 ```
-
-  </TabItem>
-  <TabItem label="Flashblocks (pending, ~200ms)">
-
-```bash
-curl https://mainnet.base.org \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "eth_call",
-    "params": [
-      {
-        "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-        "data": "0x70a082310000000000000000000000004200000000000000000000000000000000000006"
-      },
-      "pending"
-    ],
-    "id": 1
-  }'
-```
-
-  </TabItem>
-</Tabs>
 
 ### Response
 

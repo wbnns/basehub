@@ -1,13 +1,18 @@
 ---
 title: base_transactionStatus
-description: Reports whether a transaction hash is present in the node mempool, useful for confirming submission before pre-confirmation lands.
+description: Reports whether a transaction hash is in a node mempool. The public Base endpoints reject it; call it on your own node or a provider.
 sources:
 - base/docs:docs/base-chain/api-reference/flashblocks-api/base_transactionStatus.mdx
+- docs.base.org:base-chain/api-reference/base-api/base_transactionStatus
 ---
 
-Reports whether a specific transaction is present in the node mempool. Use it to confirm that a submitted transaction has been received before it appears in a Flashblock.
+import { Aside } from '@astrojs/starlight/components';
 
-A Base pre-confirmation method served on the standard public endpoints (`https://mainnet.base.org` / `https://sepolia.base.org`), which are all Flashblocks-enabled.
+Reports whether a specific transaction is present in the node mempool. It tells you that a node got your transaction before the transaction shows up in a block. If the node forwards transactions to a sequencer, it passes the status query on to the sequencer too.
+
+<Aside type="caution">
+The public endpoints `https://mainnet.base.org` and `https://sepolia.base.org` do not serve this method. They return error `-32603` with the message `failed to fetch transaction status: Request rejected 403`. Call it on your own [Base node](/getting-started/running/) or on an [RPC provider](/node-operations/node-providers/) that exposes it.
+</Aside>
 
 Requires [base/base](https://github.com/base/base) minimum client version v0.3.0.
 
@@ -45,4 +50,10 @@ curl https://mainnet.base.org \
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "result": {"status": "Unknown"}}
+```
+
+### Response (public endpoint)
+
+```json
+{"jsonrpc": "2.0", "id": 1, "error": {"code": -32603, "message": "failed to fetch transaction status: Request rejected `403`"}}
 ```

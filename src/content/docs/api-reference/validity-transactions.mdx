@@ -10,6 +10,7 @@ sources:
 - base/docs:docs/specifications/build-transaction/troubleshooting.mdx
 - docs.base.org:specifications/build-transaction/base_sendRawTransactionValidity
 - docs.base.org:specifications/build-transaction/predicates-and-safety
+- docs.base.org:specifications/build-transaction/troubleshooting
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -26,7 +27,7 @@ The method accepts legacy, EIP-2930, and EIP-1559 transactions. EIP-1559 is the 
 
 Submit two things: a signed raw transaction, and an object carrying a non-empty `validity` array. Base checks the predicates against the state as it stands just before the transaction would run, not against the state at submission time. A transaction whose predicates do not all match stays pending rather than failing.
 
-That waiting behaviour is the useful part. An earlier transaction can move the storage value a pending transaction is watching, and the pending transaction then becomes eligible — possibly within the same Flashblock. No keeper has to watch the chain and race to submit.
+That waiting behaviour is the useful part. An earlier transaction can move the storage value a pending transaction is watching, and the pending transaction then becomes eligible — possibly within the same block. No keeper has to watch the chain and race to submit.
 
 Eligibility is not a reservation. A matching predicate set earns a place in the ordinary competition for block space, nothing more.
 
@@ -111,7 +112,21 @@ The hash confirms that Base accepted the submission. It does not confirm inclusi
 
 ### Errors
 
-Failures come back as JSON-RPC errors. Handle at least three cases: the method being unavailable on the endpoint, invalid parameters, and a missing transaction hash in the response. Do not pattern-match on codes or message text yet, because neither is stable.
+Failures come back as JSON-RPC errors. Upstream now publishes the full list. Bad input returns `-32602` (invalid parameters), and code delegation returns `-32000`. Text in braces stands for a value the node fills in.
+
+| Code | Message | What went wrong | What to do |
+| --- | --- | --- | --- |
+| `-32602` | `validity predicates must not be empty` | The `validity` array has no entries. | Add at least a `block_number` upper bound, plus any other conditions. |
+| `-32602` | `too many validity predicates: {count} (maximum {max})` | The array is over the node's predicate limit. | Cut the list down to the stated maximum. |
+| `-32602` | `storage predicate at index {index} has value bits set outside its mask` | `value` has bits set that `mask` leaves out. | Clear those bits in `value`, or widen `mask` to cover them. |
+| `-32602` | `validity transactions require a block-number predicate with an upper bound` | No `block_number` predicate uses `<`, `<=`, or `=`. | Add a `block_number` predicate with one of those operators. |
+| `-32602` | `block-number predicate at index {index} already expired: last satisfiable block {bound} has already been built` | Every block the predicates allow is already built. | Read the latest block number and pick a later bound. |
+| `-32602` | `block-number predicate at index {index} expires too far in the future: last satisfiable block {bound} exceeds the maximum validity window of {max_expiry_secs} seconds` | The bound is past the node's validity window. | Pick a nearer bound. See [fees, ordering, and lifecycle](#fees-ordering-and-lifecycle) below. |
+| `-32602` | `flashblock_index predicates are not supported after Denim: blocks are built every 200ms without flashblocks` | The request carries a `flashblock_index` predicate. | Drop it, and bound inclusion with `block_number` alone. |
+| `-32602` | `failed to decode transaction: {error}` | The node cannot decode the raw transaction or recover the signer. | Pass the full signed, `0x`-prefixed serialized transaction as the first parameter. |
+| `-32000` | `validity predicates are not allowed on EIP-7702 transactions or delegated senders` | The transaction or its sender uses code delegation. | Send from an account with no delegation, in a transaction that does not set one. |
+
+Your client must still handle an endpoint that does not serve the method at all, and a response with no transaction hash.
 
 ## Predicate types
 
@@ -121,7 +136,7 @@ Failures come back as JSON-RPC errors. Handle at least three cases: the method b
 | `nonce` | `address`, `op`, `value` |
 | `storage` | `address`, `slot`, `op`, `value`, optional `mask` |
 | `block_number` | `op`, `value` |
-| `flashblock_index` | `op`, `value` |
+| `flashblock_index` | Not supported since Denim. See [block position](#block-position). |
 
 Operators are `<`, `<=`, `=`, `!=`, `>`, and `>=`. Every value is a `0x`-prefixed hexadecimal string.
 
@@ -141,9 +156,13 @@ A nonce condition that has been passed does not evict the transaction. Suppose y
 The `balance` predicate was briefly withdrawn and is now back. Upstream removed it from the docs on 2026-10-01, and #5463 made ingress on `main` reject it. On 2026-10-06 both changes were reverted (#5528 in the node, #2080 in the docs). No tagged release ever carried the rejection, so `v1.4.2` and current `main` both accept `balance`. The reason #5463 gave still holds, though. Predicates are not covered by the signature, so whoever relays your signed transaction can attach a balance check of their own. It can watch your balance move around your gas payment and place its own transactions next to yours. If that matters to you, submit directly rather than through a relayer. [Signed predicates](#signed-predicates) are the longer-term answer, once enforcement is on.
 </Aside>
 
-Use `block_number` to pin a target block and `flashblock_index` to pin a position inside it. Both conditions need their own predicate — one entry cannot express both. The request sample in the Cobalt launch post folds both into a single object with repeated `type` and `params` keys, and it is not valid JSON as printed. Give each predicate its own entry in the `validity` array, as the examples on this page do.
+### Block position
 
-A usable `flashblock_index` runs from `1` to `10` inclusive, which is `0x1` to `0xa` in hex. Index `0` is the fallback block. It holds only the sequencer's own transactions, so no pooled transaction can ever match there. The node refuses at ingress any `flashblock_index` predicate whose largest reachable value is below `1`, for example `<= 0x0` or `< 0x1`, because such a transaction would wait forever.
+Target a single block or a range of blocks with `block_number`. When several conditions must hold, give each one its own entry in the `validity` array. One entry cannot carry two conditions. (The request sample in the Cobalt launch post packs two conditions into one object with repeated keys, and that sample is not valid JSON.)
+
+<Aside type="caution">
+`flashblock_index` no longer works. [Denim](/specifications/denim-200ms-blocks/) retired Flashblocks, so a block has no inner positions to target. A submission that includes this predicate is rejected with `flashblock_index predicates are not supported after Denim: blocks are built every 200ms without flashblocks`. Before Denim, the usable range was `0x1` to `0xa`. Remove the predicate from old code and rely on `block_number`.
+</Aside>
 
 ## Signed predicates
 
@@ -280,9 +299,9 @@ Fees follow the normal rules for the transaction type. For EIP-1559 set `maxFeeP
 
 A transaction that never becomes eligible costs nothing onchain. One that is included pays normal execution fees, and it pays them even if it reverts.
 
-**Expiry is mandatory, and it is bounded on both sides.** Every submission has to carry a `block_number` predicate with an upper bound, written with `<`, `<=`, or `=`. Leave it out and the node refuses the transaction outright. Pair it with `flashblock_index` to tighten the bound to a position within the block.
+**Expiry is mandatory, and it is bounded on both sides.** Every submission has to carry a `block_number` predicate with an upper bound, written with `<`, `<=`, or `=`. Leave it out and the node refuses the transaction outright. The bound must fall within 60 seconds of submission. That limit is in time, not blocks, so the block count it allows depends on the block cadence.
 
-Only an upper bound counts. A `>`, `>=`, or `!=` comparison on `block_number` does not establish expiry, and neither does a `balance`, `nonce`, `storage`, or `flashblock_index` predicate. State conditions can recover after failing, and the flashblock index restarts every block, so none of them puts a ceiling on how long a transaction can wait. When several `block_number` predicates carry upper bounds, the tightest one decides the lifetime.
+Only an upper bound counts. A `>`, `>=`, or `!=` comparison on `block_number` does not establish expiry, and neither does a `balance`, `nonce`, or `storage` predicate. State conditions can recover after failing, so none of them puts a ceiling on how long a transaction can wait. When several `block_number` predicates carry upper bounds, the tightest one decides the lifetime.
 
 Two further checks apply once a canonical head exists. A bound already behind the block being built is rejected, because every block it still permits has been sealed. A bound past the node's configured window is rejected as well. That window is 60 seconds of wall-clock time by default, which the node converts into a block count using the current full-block cadence: roughly 30 blocks on two-second blocks, and roughly 300 once Denim's 200ms cadence is active. Operators set it with `--validity-max-expiry-secs`.
 
@@ -294,11 +313,11 @@ These limit flags were renamed in `v1.4.2`, and the old names are gone rather th
 `v1.5.0` removes the switch flags too (#5469). Cobalt is live on every network, so `--enable-experimental-validity-transactions` and `--builder.enable-experimental-validity-transactions` have no job left, and both are gone. A launch script that still passes either one stops at startup on `v1.5.0-rc.1` and later, including the final `v1.5.0`. The RPC-level Cobalt check on `base_sendRawTransactionValidity` and `base_insertValidatedTransaction` is gone as well. An RPC node now registers validity ingress only when it runs with transaction forwarding or with a sequencer URL. Before, the experimental flag alone was enough.
 </Aside>
 
-A bound equal to the block currently being built is fine. The transaction can still land in a later Flashblock of that same block.
+A bound equal to the block currently being built is fine. The transaction can still land in that block.
 
 Once the block named by the bound is committed, the node drops the transaction from its pool, because no later block can include it. Before #5333 the node kept it for one more block. During that block the node still forwarded it and still counted it against admission capacity. The fix is not in `v1.4.2`. It first ships in `v1.5.0-rc.1`.
 
-A `flashblock_index` upper bound now expires sooner too (#5477). The node drops the transaction as soon as the last Flashblock it allows is published, instead of waiting for the whole block to seal. This frees the nonce at once. An unbumped replacement with the same nonce can land in a later Flashblock of the same block, which an expired entry used to block. A failed publication does not trigger the drop. This change also first ships in `v1.5.0-rc.1`.
+Before Denim, a `flashblock_index` upper bound expired as soon as the last Flashblock it allowed was published (#5477, first in `v1.5.0-rc.1`). That rule no longer matters, because the node now rejects the predicate at ingress.
 
 <Aside type="caution">
 Compute the bound at submission time, not at signing time. A bound derived from a stale head can fall behind the build target while you are still preparing the request, and the node rejects it rather than holding it.
@@ -312,7 +331,7 @@ Validity criteria travel beside the signed transaction, not inside it, and never
 
 ## Worked example
 
-Build the predicate list first. This one waits for a storage slot to reach a value, and bounds the result to a block and a Flashblock position:
+Build the predicate list first. This one waits for a storage slot to reach a value, and bounds its lifetime with a block number:
 
 ```ts
 import type { Address, Hex } from 'viem';
@@ -330,10 +349,6 @@ const validity = [
   {
     type: 'block_number',
     params: { op: '<=', value: '0x11a6a1' as Hex },
-  },
-  {
-    type: 'flashblock_index',
-    params: { op: '<=', value: '0x2' as Hex },
   },
 ] as const;
 ```
@@ -403,7 +418,7 @@ Four rejections come from the expiry and batch rules rather than from malformed 
 
 The first is the one to check first when a request that previously worked starts failing. A bounded lifetime is required on every submission, so a predicate set that only describes state conditions is no longer sufficient on its own.
 
-**It stays pending.** Four ordinary explanations: a predicate is still false, other transactions are outbidding it, a replacement superseded it, or its `block_number` or `flashblock_index` bound has passed.
+**It stays pending.** Four ordinary explanations: a predicate is still false, other transactions are outbidding it, a replacement superseded it, or its `block_number` bound has passed.
 
 **It expired.** Sign and submit a fresh transaction with later bounds. An expired one does not revive.
 

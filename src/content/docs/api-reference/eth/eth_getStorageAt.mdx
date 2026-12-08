@@ -1,16 +1,17 @@
 ---
 title: eth_getStorageAt
-description: Returns the 32-byte value stored at a contract storage slot on Base; use pending on Flashblocks for pre-confirmed storage reads.
+description: Returns the 32-byte value stored at a contract storage slot on Base at a given block.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_getStorageAt.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_getStorageAt
 ---
 
-import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
 Returns the value held at a storage position for a given contract address.
 
-<Aside type="tip">
-**Flashblocks:** call `https://mainnet.base.org` with `"pending"` to read storage updated by pre-confirmed transactions every ~200ms.
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. The `"pending"` tag is still accepted, but it no longer reflects Flashblocks pre-confirmation state. Read storage at `"latest"` for the newest canonical state. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
 </Aside>
 
 ## Parameters
@@ -31,9 +32,6 @@ Returns the value held at a storage position for a given contract address.
 
 ### Request
 
-<Tabs>
-  <TabItem label="Standard (latest)">
-
 ```bash
 curl https://mainnet.base.org \
   -X POST \
@@ -45,24 +43,6 @@ curl https://mainnet.base.org \
     "id": 1
   }'
 ```
-
-  </TabItem>
-  <TabItem label="Flashblocks (pending, ~200ms)">
-
-```bash
-curl https://mainnet.base.org \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "eth_getStorageAt",
-    "params": ["0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "0x0", "pending"],
-    "id": 1
-  }'
-```
-
-  </TabItem>
-</Tabs>
 
 ### Response
 

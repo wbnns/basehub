@@ -1,11 +1,12 @@
 ---
 title: eth_getLogs
-description: Returns event logs on Base matching a filter object; pair with pending on Flashblocks to query logs from pre-confirmed transactions.
+description: Returns event logs on Base that match a filter object.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_getLogs.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_getLogs
 ---
 
-import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
 Returns an array of all logs matching a filter object. The primary tool for indexing on-chain events.
 
@@ -13,8 +14,8 @@ Returns an array of all logs matching a filter object. The primary tool for inde
 Queries that span large block ranges or high-activity contracts can time out or be rejected. Keep `fromBlock`-to-`toBlock` ranges under 2,000 blocks for reliable results. Node providers may enforce their own limits.
 </Aside>
 
-<Aside type="tip">
-**Flashblocks:** set `"fromBlock": "pending"` and `"toBlock": "pending"` against `https://mainnet.base.org` to query logs from pre-confirmed transactions, refreshed every ~200ms. For a real-time stream, consider the [`pendingLogs`](/api-reference/flashblocks/pendinglogs/) WebSocket subscription instead.
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. The `"pending"` tag is still accepted, but it no longer reflects Flashblocks pre-confirmation state. Query up to `"latest"` for logs from the newest canonical block. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
 </Aside>
 
 ## Parameters
@@ -25,7 +26,7 @@ Filter options. At least one criterion should be provided.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `fromBlock` | string | Start of the block range. Block number in hex or a block tag. Pass `"pending"` to include pre-confirmed logs. Defaults to `"latest"`. |
+| `fromBlock` | string | Start of the block range. Block number in hex or a block tag. Defaults to `"latest"`. |
 | `toBlock` | string | End of the block range. Block number in hex or a block tag. Defaults to `"latest"`. |
 | `address` | string \| array | A contract address or array of addresses to filter by. Optional. |
 | `topics` | array | Array of 32-byte topic filters. Each position can be `null` (match any), a single topic hex string, or an array of hex strings (match any in the array). Position 0 is typically the `keccak256` hash of the event signature. Optional. |
@@ -52,9 +53,6 @@ Filter options. At least one criterion should be provided.
 
 ### Request
 
-<Tabs>
-  <TabItem label="Standard (block range)">
-
 ```bash
 curl https://mainnet.base.org \
   -X POST \
@@ -71,29 +69,6 @@ curl https://mainnet.base.org \
     "id": 1
   }'
 ```
-
-  </TabItem>
-  <TabItem label="Flashblocks (pending, ~200ms)">
-
-```bash
-curl https://mainnet.base.org \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "eth_getLogs",
-    "params": [{
-      "fromBlock": "pending",
-      "toBlock": "pending",
-      "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-      "topics": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]
-    }],
-    "id": 1
-  }'
-```
-
-  </TabItem>
-</Tabs>
 
 ### Response
 

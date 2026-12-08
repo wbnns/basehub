@@ -1,20 +1,25 @@
 ---
 title: eth_getTransactionCount
-description: Returns the transaction count (nonce) for an address. Use the pending tag to include pre-confirmed transactions.
+description: Returns the transaction count (nonce) for an address on Base, plus how to manage nonces when you send many transactions.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionCount.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionCount
 ---
+
+import { Aside } from '@astrojs/starlight/components';
 
 Returns the number of transactions sent from an address. The value is the account nonce — pass it as `nonce` when constructing the next transaction.
 
-Querying with `"pending"` against `https://mainnet.base.org` returns the nonce inclusive of every pre-confirmed transaction and refreshes every ~200ms. This eliminates nonce gaps when an agent submits transactions at high frequency.
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. The `"pending"` tag is still accepted, but it no longer counts Flashblocks pre-confirmed transactions. Use `"latest"` to count transactions in canonical blocks. If you send transactions at a high rate, do not depend on a single RPC read for the next nonce. Keep a nonce counter in your app and check it against `"latest"`, so you avoid gaps and reuse. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
+</Aside>
 
 ## Parameters
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `address` | string | Yes | The 20-byte address to query. |
-| `block` | string | Yes | A block number in hex, or one of `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Use `"pending"` to include all pre-confirmed transactions in the count. |
+| `block` | string | Yes | A block number in hex, or one of `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. |
 
 ## Returns
 
@@ -24,7 +29,7 @@ Querying with `"pending"` against `https://mainnet.base.org` returns the nonce i
 
 ## Example
 
-### Request (standard, latest confirmed)
+### Request
 
 ```bash
 curl https://mainnet.base.org \
@@ -34,20 +39,6 @@ curl https://mainnet.base.org \
     "jsonrpc": "2.0",
     "method": "eth_getTransactionCount",
     "params": ["0x742d35Cc6634C0532925a3b8D4C9dD0b4f3BaEa", "latest"],
-    "id": 1
-  }'
-```
-
-### Request (Flashblocks pending nonce, ~200ms)
-
-```bash
-curl https://mainnet.base.org \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "eth_getTransactionCount",
-    "params": ["0x742d35Cc6634C0532925a3b8D4C9dD0b4f3BaEa", "pending"],
     "id": 1
   }'
 ```

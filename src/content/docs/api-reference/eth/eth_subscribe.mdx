@@ -1,13 +1,20 @@
 ---
 title: eth_subscribe
-description: Opens a real-time WebSocket subscription for new blocks, logs, and pending transactions over a node-provider WebSocket endpoint.
+description: Opens a real-time WebSocket subscription for new blocks, logs, and pending transactions through a WebSocket-capable node provider.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_subscribe.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_subscribe
 ---
+
+import { Aside } from '@astrojs/starlight/components';
 
 Opens a real-time event subscription over a WebSocket connection. Returns a subscription ID; events arrive as `eth_subscription` notifications without the client needing to poll.
 
-The public Base endpoints (`mainnet.base.org`, `sepolia.base.org`) are HTTP only — WebSocket connections are not served there. For `eth_subscribe` and the Flashblocks streams, connect through a node provider such as Alchemy or QuickNode that offers WebSocket support for Base. On a Flashblocks-aware endpoint, `newHeads` fires every ~200ms (once per Flashblock) rather than every ~2 seconds, and three additional subscription types become available: [`newFlashblockTransactions`](/api-reference/flashblocks/newFlashblockTransactions/), [`pendingLogs`](/api-reference/flashblocks/pendingLogs/), and [`newFlashblocks`](/api-reference/flashblocks/newFlashblocks/).
+The public Base endpoints (`mainnet.base.org`, `sepolia.base.org`) are HTTP only — WebSocket connections are not served there. To use `eth_subscribe`, connect through a node provider that offers WebSocket access to Base, such as Alchemy or QuickNode.
+
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. `newHeads` now fires once per canonical block, about five times a second. The Flashblocks-only subscription types (`newFlashblockTransactions`, `pendingLogs`, `newFlashblocks`) are no longer served. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
+</Aside>
 
 ## Parameters
 

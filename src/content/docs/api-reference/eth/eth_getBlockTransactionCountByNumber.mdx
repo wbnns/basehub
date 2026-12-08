@@ -1,16 +1,17 @@
 ---
 title: eth_getBlockTransactionCountByNumber
-description: Returns the transaction count for a Base block by number; the pending tag counts pre-confirmed transactions in the live Flashblock.
+description: Returns the number of transactions in a Base block, looked up by block number.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_getBlockTransactionCountByNumber.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_getBlockTransactionCountByNumber
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 Returns the number of transactions in a block matching the given block number.
 
-<Aside type="tip">
-**Flashblocks:** call `https://mainnet.base.org` with `"pending"` to count the pre-confirmed transactions in the current Flashblock.
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. The `"pending"` tag is still accepted, but it no longer reflects Flashblocks pre-confirmation state. Use `"latest"` to count the transactions in the newest canonical block. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
 </Aside>
 
 ## Parameters

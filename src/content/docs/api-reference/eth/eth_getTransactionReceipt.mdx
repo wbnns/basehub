@@ -3,11 +3,18 @@ title: eth_getTransactionReceipt
 description: Returns the receipt for a mined transaction by hash, or null when the transaction is still pending or has not been included in a block.
 sources:
 - base/docs:docs/base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionReceipt.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionReceipt
 ---
+
+import { Aside } from '@astrojs/starlight/components';
 
 Returns the receipt for a transaction identified by its hash. Returns `null` while the transaction is still pending or has not yet been mined.
 
-Receipts are only emitted once a transaction is included in a block. To track a transaction beforehand, call [`base_transactionStatus`](/api-reference/flashblocks/base_transactionStatus/) to confirm it has reached the mempool, or subscribe to [`newFlashblockTransactions`](/api-reference/flashblocks/newFlashblockTransactions/) to detect its pre-confirmation inside a Flashblock.
+A receipt exists only after the transaction lands in a block.
+
+<Aside type="caution">
+**Flashblocks are retired.** Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms. There is no Flashblocks pre-confirmation state any more, and the `newFlashblockTransactions` stream is gone. With a new block every 200ms, polling this method soon after you submit is usually enough. The [Flashblocks migration guide](/flashblocks/migrate-to-200ms-blocks/) covers the switch.
+</Aside>
 
 ## Parameters
 
@@ -52,10 +59,6 @@ Receipts are only emitted once a transaction is included in a block. To track a 
 | Code | Message | Description |
 | --- | --- | --- |
 | `-32000` | transaction indexing is in progress | The node is still indexing transactions. Retry once the node finishes syncing. |
-
-## Pre-confirmed receipt data
-
-Earlier client versions surfaced abbreviated receipts inside the `metadata.receipts` map of the Flashblocks infrastructure stream. That field was removed in client version v0.8.0 — `metadata` now carries only `block_number`. To obtain receipt data before a block seals, poll this method with the `"pending"` tag, or subscribe to [`newFlashblockTransactions`](/api-reference/flashblocks/newFlashblockTransactions/) with `full: true` for a real-time stream of pre-confirmed transactions that includes their logs.
 
 ## Example
 

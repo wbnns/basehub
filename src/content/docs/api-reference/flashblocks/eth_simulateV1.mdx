@@ -1,20 +1,21 @@
 ---
 title: eth_simulateV1
-description: Simulates one or more transaction bundles against the current pre-confirmed Flashblock state, with state overrides and optional transfer tracing.
+description: Simulates one or more transaction bundles against canonical Base state, with state overrides, block overrides and optional transfer tracing.
 sources:
 - base/docs:docs/base-chain/api-reference/flashblocks-api/eth_simulateV1.mdx
+- docs.base.org:base-chain/api-reference/ethereum-json-rpc-api/eth_simulateV1
 ---
 
-Simulates one or more transaction bundles against the current pre-confirmed Flashblock state. Supports state overrides, multi-block simulation, and optional transfer tracing.
+Runs one or more transaction bundles against canonical chain state at the block you pick. You can override state, simulate several blocks in a row, and trace ETH transfers. Nothing is broadcast, and chain state does not change.
 
-A Base pre-confirmation method served on the standard public endpoints (`https://mainnet.base.org` / `https://sepolia.base.org`), which are all Flashblocks-enabled.
+Since [Denim](/specifications/denim-200ms-blocks/) retired Flashblocks, there is no pre-confirmed state to simulate against. On Base, `"pending"` now resolves to the latest canonical block, so `"latest"` and `"pending"` give the same result.
 
 ## Parameters
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `simulationPayload` | object | Yes | The simulation configuration. |
-| `blockParameter` | string | Yes | Use `"pending"` to simulate against the current Flashblock state. |
+| `blockParameter` | string | Yes | The block to simulate on top of: a block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`. |
 
 The `simulationPayload` object accepts:
 
@@ -80,7 +81,7 @@ curl https://sepolia.base.org \
         "traceTransfers": true,
         "validation": true
       },
-      "pending"
+      "latest"
     ],
     "id": 1
   }'
