@@ -67,7 +67,7 @@ NODE_TAG=v1.3.0 docker compose up
 
 A pinned tag bypasses the source build completely, so the node starts once the pull finishes. Leave `--build` off when you pin. Passing it triggers a local compile that takes precedence over the tag you asked for.
 
-Note that `v1.3.0` is the earliest release published to `ghcr.io/base/node` out of `base/base`. Tags older than that were never pushed to this image path, so they are not reachable by pin.
+The `v1.3.0` example only shows the syntax. It is far below today's minimums, so pin `v1.5.1` or later on Base Mainnet and `v1.5.0` or later on Base Sepolia. Also note that `v1.3.0` is the earliest release published to `ghcr.io/base/node` out of `base/base`. Tags older than that were never pushed to this image path, so they are not reachable by pin.
 
 ### Compose Variables
 
@@ -75,10 +75,10 @@ A handful of variables let you retune the compose file from your shell or a `.en
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `NODE_TAG` | `latest` | Tag pulled from `ghcr.io/base/node`. Give it a release tag such as `v1.3.0` to pin. |
+| `NODE_TAG` | `latest` | Tag pulled from `ghcr.io/base/node`. Give it a release tag (`vX.Y.Z`) to pin. A pin must be `v1.5.1` or newer on Base Mainnet and `v1.5.0` or newer on Base Sepolia. |
 | `NETWORK_ENV` | `.env.mainnet` | Env file loaded by the `execution` and `node` services. Use `.env.sepolia` for testnet. |
 | `HOST_DATA_DIR` | `./reth-data` | Host directory bind-mounted to `/data` in the execution container. Repoint it at an external volume if you need to. |
-| `PROFILE` | `release` | Cargo profile applied when you pass `--build`. It matches the profile behind the published image. |
+| `PROFILE` | `release` | Cargo profile applied when you pass `--build`. The published `ghcr.io/base/node` image is built with `maxperf`, so set `PROFILE=maxperf` if you want a local build to match it. |
 
 Running `docker compose up --build` compiles whatever is in your `base/base` checkout through the `base` target of `etc/docker/Dockerfile.rust-services`. That is the same target the published `ghcr.io/base/node` image comes from, so a local build and a pinned image lay out their binaries identically.
 

@@ -4,6 +4,7 @@ description: How deposits into Base and standard withdrawals back to Ethereum wo
 sources:
 - base/docs:docs/base-chain/network-information/bridging-and-withdrawals.mdx
 - docs.base.org:specifications/base-protocol/bridging/withdrawals
+- docs.base.org:specifications/base-protocol/bridging/standard-bridges
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -47,6 +48,16 @@ A second clock runs alongside the dispute game. The `OptimismPortal` enforces a 
 Absent a successful challenge, the withdrawal finalizes when the window expires. Should an output root prove invalid, the chain itself is unaffected — Base does not reorg — but any withdrawal anchored to that root is blocked and has to be re-proven against a sound one.
 
 The [Transaction Finality](/network/transaction-finality/#finality-for-withdrawals) page explains how this differs from finality for everyday Base transactions.
+
+## Checking that a withdrawal landed
+
+For a standard bridge withdrawal, look at the Ethereum receipt of the finalization transaction. A completed transfer shows `ETHBridgeFinalized` or `ERC20BridgeFinalized`, emitted by the L1 Standard Bridge. The `WithdrawalFinalized` event from `OptimismPortal` is not enough on its own. It only says the portal handled the withdrawal, and its `success` field describes the portal's direct call. The cross-domain messenger can log a failed relay without reverting that call, so `success` can be true while no assets moved.
+
+## Bridge pauses
+
+On Base Mainnet, a pause flag lives in `SuperchainConfig`. Both the Guardian and the configured Incident Responder can raise it, but only the Guardian can clear it. `SystemConfig` reports a pause when either the global flag or the `OptimismPortal`-specific flag is set, and both the portal and the L1 Standard Bridge honor that answer.
+
+A pause only blocks the Ethereum side of a withdrawal. Deposits from Ethereum still go through, and users can still start a withdrawal on Base. Proving and finalizing on Ethereum wait until the pause lifts. To see the current state, call `paused()` on the [`OptimismPortal` proxy](https://etherscan.io/address/0x49048044D57e1C92A77f79988d21Fa8fAF74E97e#readProxyContract).
 
 ## Faster withdrawal options
 

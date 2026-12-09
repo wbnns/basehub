@@ -3,6 +3,7 @@ title: Node Troubleshooting
 description: Diagnose setup, sync, performance, snapshot, and networking issues for Base nodes running the official Docker setup.
 sources:
 - base/docs:docs/base-chain/node-operators/troubleshooting.mdx
+- docs.base.org:specifications/node-operators/troubleshooting
 ---
 
 This guide covers the most common issues operators hit when running a Base node from the official [Docker setup](https://github.com/base/base), with steps to diagnose and resolve each one.
@@ -29,25 +30,28 @@ Before chasing specific issues, work through these baseline checks.
 
 - **Issue:** The Docker command (`docker compose up ...`) fails.
   - **Check:** Is Docker (and Docker Compose) installed and the daemon running?
-  - **Check:** Are you in the correct directory (the cloned `node` directory containing `docker-compose.yml`)?
-  - **Check:** Command syntax — typos in `NETWORK_ENV` or `CLIENT` are common.
+  - **Check:** Are you in the right directory: your `base/base` clone, which holds `docker-compose.yml`?
+  - **Check:** Command syntax. A misspelled `NETWORK_ENV` is a common culprit.
 
 - **Issue:** A container fails to start with `.env` or environment variable errors.
-  - **Check:** Did you set the L1 endpoints (`OP_NODE_L1_ETH_RPC`, `OP_NODE_L1_BEACON`) in the right `.env` file (`.env.mainnet` or `.env.sepolia`)?
-  - **Check:** Is `OP_NODE_L1_BEACON_ARCHIVER` set if your configuration or L1 node requires it?
-  - **Check:** Is `OP_NODE_L1_RPC_KIND` set correctly for your L1 provider?
-  - **Check:** (Reth) Are `RETH_CHAIN` and `RETH_SEQUENCER_HTTP` correctly configured in `.env`?
+  - **Check:** Did you put the L1 endpoints (`BASE_NODE_L1_ETH_RPC`, `BASE_NODE_L1_BEACON`) in the right `.env` file (`.env.mainnet` or `.env.sepolia`)?
+  - **Check:** Are `RETH_CHAIN` and `RETH_SEQUENCER_HTTP` set correctly in that same file?
 
-- **Issue:** JWT secret or auth errors between `op-node` and the L2 client.
-  - **Check:** Avoid hand-editing `OP_NODE_L2_ENGINE_AUTH` or the JWT file path (`$OP_NODE_L2_ENGINE_AUTH`) unless you know what you are doing — `docker-compose` handles this automatically.
+- **Issue:** JWT secret or auth errors between `base-consensus` and the execution client.
+  - **Check:** Leave `BASE_NODE_L2_ENGINE_AUTH` and the JWT file path it points to alone unless you know exactly why you are changing them. The compose setup wires this up for you.
 
 - **Issue:** Permission errors against the data volume (`./reth-data`).
-  - **Check:** The user running `docker compose` must have write access to the cloned repo so Docker can write into `./reth-data`. Avoid `sudo`-running Docker commands; instead, add your user to the `docker` group.
+  - **Check:** The user running `docker compose` must be able to write to the clone (or to the `HOST_DATA_DIR` you chose), because Docker writes chain data into `./reth-data`. Running Docker through `sudo` tends to cause ownership trouble later; add your user to the `docker` group instead.
+
+- **Issue:** `base-reth-node` refuses to start after an upgrade because the startup command still carries a retired flag.
+  - **Check:** Coming straight from v1.3.x or older, drop `--rollup.disable-tx-pool-gossip`. The [Cobalt releases](https://github.com/base/base/releases/tag/v1.4.2) deprecated it and told operators to remove it.
+  - **Check:** On v1.5.0 or newer, drop `--enable-experimental-validity-transactions`. Validity transactions are on by default and the node now rejects the old flag.
+  - **Check:** Before moving to v1.7.0, drop the Flashblocks settings (`RETH_FB_WEBSOCKET_URL`, `--flashblocks-url` / `--websocket-url`, `--max-pending-blocks-depth`, `--flashblocks.ping-interval`). See [Deployment](/node-operations/deployment/).
 
 ### Syncing
 
 - **Issue:** The node never starts syncing or block height stalls.
-  - **Check:** `op-node` logs for L1 endpoint or L2 client connection errors.
+  - **Check:** `base-consensus` logs for L1 endpoint or L2 client connection errors.
   - **Check:** Execution client logs for Engine API issues on port `8551` or P2P errors.
   - **Check:** L1 node health — is it accessible and fully synced?
   - **Check:** System time. Run `ntp` or `chrony`; significant clock drift breaks P2P.
@@ -56,9 +60,9 @@ Before chasing specific issues, work through these baseline checks.
   - **Check:** Hardware against the [performance tuning](/node-operations/performance-tuning/) recommendations, especially RAM and **NVMe SSD**. Disk I/O is usually the bottleneck.
   - **Check:** L1 RPC responsiveness. A slow L1 node throttles L2 sync.
   - **Check:** Network bandwidth and connection quality.
-  - **Check:** `op-node` and L2 client logs for performance warnings or errors.
+  - **Check:** `base-consensus` and execution client logs for performance warnings or errors.
 
-- **Issue:** `optimism_syncStatus` (port `7545` on `op-node`) reports a large time delta or errors.
+- **Issue:** `optimism_syncStatus` (port `7545` on `base-consensus`) reports a large time delta or errors.
   - **Action:** Inspect rollup node and L2 execution client logs around the time of the check to identify the cause (often L1 connectivity or L2 client problems).
 
 - **Issue:** `Error: nonce has already been used` when sending transactions.

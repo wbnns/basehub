@@ -14,11 +14,20 @@ sources:
 - base/docs:docs/base-chain/specs/reference/b20/changelog/02-cobalt-b20-seize.mdx
 - base/docs:docs/base-chain/specs/reference/b20/changelog/02-cobalt-b20asset-multiplier.mdx
 - base/docs:docs/base-chain/specs/reference/b20/changelog/02-cobalt-policyregistry-composite-policy.mdx
+- docs.base.org:base-chain/specs/reference/b20/changelog/03-denim-policyregistry-not-policy
+- docs.base.org:specifications/b20/reference/interfaces/ib20/index
+- docs.base.org:specifications/b20/reference/interfaces/ib20-asset/index
+- docs.base.org:specifications/b20/reference/interfaces/ib20-stablecoin/index
+- docs.base.org:specifications/b20/reference/interfaces/ib20-factory/index
+- docs.base.org:specifications/b20/reference/interfaces/i-policy-registry/index
+- docs.base.org:specifications/b20/reference/interfaces/i-activation-registry/index
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 This page is the call-level companion to the [B20 Native Token Standard](/specifications/b20/) writeup. That page explains how the standard behaves; this one gives you the wire details — every function with its four-byte selector, every event with its `topic0`, and every revert with the selector you'll see come back.
+
+Enum parameters such as `PausableFeature` and `PolicyType` go over the wire as `uint8`. Hash the canonical form when you derive a selector or topic yourself: `isPaused(uint8)` gives `0xbc61e733`, while `isPaused(PausableFeature)` gives a value that matches nothing onchain.
 
 <Aside type="note">
 The canonical Solidity source is `base-std`. Pull the interfaces from [base/base-std](https://github.com/base/base-std/tree/main/src/interfaces), and the shared values from `StdPrecompiles.sol` and `B20Constants.sol`:
@@ -126,9 +135,9 @@ The final admin cannot leave through `renounceRole` or `revokeRole` — both rev
 | Function | Selector | Behavior |
 |---|---|---|
 | `pausedFeatures` | `0xde9997e3` | The set of `PausableFeature` values paused on this token. Don't rely on the ordering. |
-| `isPaused` | `0x165c44bc` | Whether one specific `feature` is paused. Constant time. |
-| `pause` | `0x9f98bd2d` | Pauses everything in `features`. It adds to the existing set, so repeats are harmless. |
-| `unpause` | `0xb61b2ebc` | Clears the pause on everything in `features`, leaving anything unlisted alone. Repeats are harmless. |
+| `isPaused` | `0xbc61e733` | Whether one specific `feature` is paused. Constant time. |
+| `pause` | `0xa290249c` | Pauses everything in `features`. It adds to the existing set, so repeats are harmless. |
+| `unpause` | `0x8b93dd63` | Clears the pause on everything in `features`, leaving anything unlisted alone. Repeats are harmless. |
 
 ### Policy slots
 
@@ -268,8 +277,8 @@ Look these up by `topic0` when you're decoding logs.
 | `RoleRevoked` | `IB20` | `0xf6391f5c32d9c69d2a47ea670b442974b53935d1edc7fd64eb21e047a839171b` |
 | `RoleAdminChanged` | `IB20` | `0xbd79b86ffe0ab8e8776151514217cd7cacd52c909f66475c3af44e129f0b00ff` |
 | `LastAdminRenounced` | `IB20` | `0xe8d3a9872e7ca325571ff1e4c51ddd69090a0345240cc605ccde365ec867cc67` |
-| `Paused` | `IB20` | `0x43e072977b8112813d7c2aa0b63d3c121c1fe3e714e6d2eacb5735fe4027e976` |
-| `Unpaused` | `IB20` | `0xdc6281474ea3dea2a856e225c7ba3edf427de9164495817c4d49a595e683fed4` |
+| `Paused` | `IB20` | `0x3e849708b13f20dd0b87a503523c305e7604cd7e8f855e7a5ebe21397dfd7146` |
+| `Unpaused` | `IB20` | `0x086a815e5123cf1af5cb7a82f8b052bf96c622204c98b2f4f9782bf77f753c57` |
 | `PolicyUpdated` | `IB20` | `0x8b4790f7ff717fc8f60f07ae099e47ef318dc04b37ae98056b50a22b79056626` |
 | `SupplyCapUpdated` | `IB20` | `0x6d14f44808ce024f263432bc38d019a9951fbe674e9898b54844dbc8dc09c23a` |
 | `ContractURIUpdated` | `IB20` | `0xa5d4097edda6d87cb9329af83fb3712ef77eeb13738ffe43cc35a4ce305ad962` |
@@ -283,7 +292,7 @@ Look these up by `topic0` when you're decoding logs.
 | `Announcement` | `IB20Asset` | `0xccebf8218a62875909564adef86a6f4df81503cb617221e793357d62f8e813f7` |
 | `EndAnnouncement` | `IB20Asset` | `0x96d64dafe2c790596430196b982ad1da3221cb3b0f4e6e2df77f2e4f71a90037` |
 | `B20Created` | `IB20Factory` | `0xfd9bf2730513a1709722ff379a0844dfd8f997d600693c2bcc659e188bbdba0d` |
-| `PolicyCreated` | `IPolicyRegistry` | `0xdc870ce85be577234b8548f42b93f84bbff6d0c1f38ee725c809c49932a13885` |
+| `PolicyCreated` | `IPolicyRegistry` | `0x718d87917f0c4cfd1263707ef0e77c656ed8d8bfaca06152bdb0b8094142ec27` |
 | `PolicyAdminStaged` | `IPolicyRegistry` | `0xdbf3b34a4c956c56ca05cd4b8f9293a4347ad61994445a4b89817d4a19561136` |
 | `PolicyAdminUpdated` | `IPolicyRegistry` | `0x98925cfb1bc09c5b43dd0dd56d3d95aa04fb3300927580cc588c3f5dd58c15e1` |
 | `AllowlistUpdated` | `IPolicyRegistry` | `0x18c46532f90187ba11e436e21da087b684801d7f0787f2043f26f079c91e9ef0` |
@@ -499,7 +508,7 @@ The rule is narrower than it first sounds, and the distinction is the part worth
 
 **The executor policy covers every transfer.** Asset and Stablecoin both move to logic version 3 at Denim. Before it, `TRANSFER_EXECUTOR_POLICY` runs only on `transferFrom` where the caller is not `from`. From Denim it runs first on `transfer`, `transferFrom`, and the memo variants, so a holder who is not on a restrictive executor allowlist can no longer move their own balance. When the caller is `from` and both the executor and sender scopes hold the same policy ID, the sender check is skipped as redundant. Storage is append-only, so existing tokens switch in place with no migration. Upstream's issuer guide documents this behaviour without the Denim gate. See [B20 Issuer Operations](/integration-guides/b20-issuer-operations/#limit-who-may-initiate-transfers).
 
-**Inverted policy IDs.** Denim moves the policy registry to its third version, which treats bit 63 of a policy ID as a NOT flag. Setting it gives you the complement of an existing policy without building a second member set: bind the inverted ID to a token scope, or hand it to a composite as a child to express "A AND NOT X". It works on all four types. Membership stays on the base policy, so editing the base changes the inverse too. The one new selector is `invertedPolicyId(uint64 policyId) external pure returns (uint64)`, which flips the bit either way. You can also set it by hand.
+**Inverted policy IDs.** Denim moves the policy registry to its third version, which treats bit 63 of a policy ID as a NOT flag. Setting it gives you the complement of an existing policy without building a second member set: bind the inverted ID to a token scope, or hand it to a composite as a child to express "A AND NOT X". It works on all four types. Membership stays on the base policy, so editing the base changes the inverse too. The one new function is `invertedPolicyId(uint64 policyId) external view returns (uint64)` (selector `0x6b468933`), which flips the bit either way. It reads no state and never reverts once Denim is active, and applying it twice gives back the original ID. You can also set it by hand.
 
 On an inverted ID, `isAuthorized` returns the negation of the base, except when the base is unknown or malformed: then it returns `false`. The registry clears bit 63 before it checks the type byte, so an inverted ID counts as malformed only when its base does. That fail-closed rule stops a mistyped inverted ID from turning into allow-everyone. `policyExists` and `policyAdmin` ignore bit 63 and answer for the base, because an inverted ID has no record of its own.
 

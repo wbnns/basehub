@@ -1,8 +1,9 @@
 ---
 title: Transaction Finality
-description: The four finality stages for Base L2 transactions and the withdrawal finalization window (5 days, or 1 day with two proofs) that applies only to withdrawals back to Ethereum.
+description: The three finality stages for Base L2 transactions and the withdrawal finalization window (5 days, or 1 day with two proofs) that applies only to withdrawals back to Ethereum.
 sources:
 - base/docs:docs/base-chain/network-information/transaction-finality.mdx
+- docs.base.org:specifications/transactions/transaction-finality
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -17,19 +18,13 @@ Finality is the point at which a Base transaction becomes irreversible. The beha
 
 This section covers every Base transaction except withdrawals back to Ethereum.
 
-Finality is layered: each successive stage strengthens the security guarantee.
+Base seals a native block every [200ms](/specifications/denim-200ms-blocks/). Finality is layered: each successive stage strengthens the security guarantee.
 
-### Flashblock inclusion: ~200ms
+### L2 block inclusion: ~200ms
 
-After about 200 milliseconds, the Base sequencer includes the transaction in a preconfirmation block (a Flashblock).
+About 200 milliseconds after submission, the sequencer has built the transaction into an L2 block and sent that block out to validator nodes. Since [Denim](/specifications/denim-overview/) this is a full block, not a Flashblock preconfirmation, so there is no earlier stage to wait on.
 
-Reorg probability is below 0.001%. Flashblocks reorg less than 0.001% of the time; the [public stats page](https://base.org/stats) records the reorg history.
-
-### L2 block inclusion: ~2s
-
-After roughly 2 seconds, the sequencer has packaged the transaction into a sealed L2 block and propagated it to validator nodes.
-
-Reorg probability is effectively 0%. Only one Base L2 block has ever reorged, accounting for 0.0000003% of transactions. The data is visible on [Blockscout](https://base.blockscout.com/blocks?tab=reorgs).
+Reorg probability is effectively 0%. Over the whole life of Base Mainnet, fewer than 0.00000002% of transactions have ever been reorged. [Blockscout](https://base.blockscout.com/blocks?tab=reorgs) keeps the record.
 
 ### L1 batch inclusion: ~2m
 

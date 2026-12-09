@@ -38,7 +38,7 @@ Every route into or out of Base falls into one of three groups. What separates t
 
 | Bridge type | Withdrawal to Ethereum | Who you rely on |
 |---|---|---|
-| [Standard bridge](#ethereum-and-base) | The 5-day [finalization window](/network/bridging-and-withdrawals/), cut to 1 day when a TEE proof and a ZK proof both back the proposal | Base's proofs, checked on Ethereum |
+| [Standard bridge](#ethereum-and-base) | The 5-day [finalization window](/network/bridging-and-withdrawals/), cut to 1 day when a TEE proof and a ZK proof both back the proposal. On Base Mainnet a separate 1-day proof maturity delay also starts once you prove the withdrawal on Ethereum, and it can run alongside the finalization window | Base's proofs, checked on Ethereum |
 | [Fast bridge](#fast-bridges) | Usually seconds to minutes | The provider |
 | [Messaging protocol](#cross-chain-messaging-protocols) | Depends on the protocol and how it is configured | The protocol and the token's own settings |
 

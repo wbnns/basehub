@@ -21,7 +21,7 @@ Base configuration is organized into four groups, distinguished by how — and b
 | Batcher Hash | Versioned hash of the authorized batcher sender(s) | [System Config Owner](#admin-roles) |
 | Chain ID | Unique chain ID for transaction signature validation | Static |
 | Proof Maturity Delay | Shortest gap allowed between proving a withdrawal and finalizing it. 1 day on Base Mainnet, 0 on Base Sepolia. This delay runs in parallel with the dispute game's own finalization window, which is 5 days with one proof or 1 day with two (see [Transaction Finality](/network/transaction-finality/#finality-for-withdrawals)). | [L1 Proxy Admin](#admin-roles) |
-| Respected Game Type | Game type `OptimismPortal` accepts for withdrawal finalization. Aggregate verifier (`621`). | [Guardian](#service-roles) |
+| Respected Game Type | Game type `OptimismPortal` accepts for withdrawal finalization. The Guardian sets it in `AnchorStateRegistry`. Aggregate verifier (`621`). | [Guardian](#service-roles) |
 | Bond Withdrawal Delay | Time before dispute game bonds can be withdrawn. 1 day. | Static |
 | Fee Scalar | Markup on transactions relative to raw L1 data cost. Fee margin between 0%–50%. | [System Config Owner](#admin-roles) |
 | Gas Limit | L2 block gas limit. ≤ 200,000,000 gas. | [System Config Owner](#admin-roles) |
@@ -48,9 +48,9 @@ Base configuration is organized into four groups, distinguished by how — and b
 | Role | Description | Administers |
 |------|-------------|-------------|
 | L1 Proxy Admin | `ProxyAdmin` from the latest `op-contracts` release, authorized to upgrade L1 contracts | L1 contracts |
-| L1 ProxyAdmin Owner | Authorized to update the L1 Proxy Admin. [0x5a0Aae59D09fccBdDb6C6CcEB07B7279367C3d2A](https://etherscan.io/address/0x5a0Aae59D09fccBdDb6C6CcEB07B7279367C3d2A) | L1 Proxy Admin |
+| L1 ProxyAdmin Owner | Authorized to update the L1 Proxy Admin. [0x7bB41C3008B3f03FE483B28b8DB90e19Cf07595c](https://etherscan.io/address/0x7bB41C3008B3f03FE483B28b8DB90e19Cf07595c) | L1 Proxy Admin |
 | L2 Proxy Admin | `ProxyAdmin` at `0x4200000000000000000000000000000000000018`, authorized to upgrade L2 contracts | Predeploys |
-| L2 ProxyAdmin Owner | Aliased L1 ProxyAdmin Owner; upgrades L2 contracts via `ProxyAdmin`. [0x6B1BAE59D09fCcbdDB6C6cceb07B7279367C4E3b](https://optimistic.etherscan.io/address/0x6B1BAE59D09fCcbdDB6C6cceb07B7279367C4E3b) | L2 Proxy Admin |
+| L2 ProxyAdmin Owner | Aliased L1 ProxyAdmin Owner; upgrades L2 contracts via `ProxyAdmin`. [0x8cC51c3008b3f03Fe483B28B8Db90e19cF076a6d](https://basescan.org/address/0x8cC51c3008b3f03Fe483B28B8Db90e19cF076a6d) | L2 Proxy Admin |
 | System Config Owner | Authorized to change values in the `SystemConfig` contract | Batch Submitter, Sequencer P2P Signer, Fee Scalar, Gas Limit |
 
 ## Service Roles
@@ -59,6 +59,6 @@ Base configuration is organized into four groups, distinguished by how — and b
 |------|-------------|-------------|
 | Batch Submitter | Authenticates batches submitted to L1 | [System Config Owner](#admin-roles) |
 | Challenger | Interacts with permissioned dispute games. [0x9BA6e03D8B90dE867373Db8cF1A58d2F7F006b3A](https://etherscan.io/address/0x9BA6e03D8B90dE867373Db8cF1A58d2F7F006b3A) | [L1 Proxy Admin](#admin-roles) |
-| Guardian | Pauses L1 withdrawals, blacklists dispute games, sets respected game type in `OptimismPortal`. [0x09f7150D8c019BeF34450d6920f6B3608ceFdAf2](https://etherscan.io/address/0x09f7150D8c019BeF34450d6920f6B3608ceFdAf2) | [L1 Proxy Admin](#admin-roles) |
+| Guardian | Can pause L1 withdrawals through `SuperchainConfig`. Through `AnchorStateRegistry` it can also blacklist dispute games and choose the respected game type. It is the same Safe as the L1 ProxyAdmin Owner. [0x7bB41C3008B3f03FE483B28b8DB90e19Cf07595c](https://etherscan.io/address/0x7bB41C3008B3f03FE483B28b8DB90e19Cf07595c) | [L1 Proxy Admin](#admin-roles) |
 | Proposer | Creates permissioned dispute games on L1. | [L1 Proxy Admin](#admin-roles) |
 | Sequencer P2P Signer | Signs unsafe/pre-submitted blocks at the P2P layer | [System Config Owner](#admin-roles) |

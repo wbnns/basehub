@@ -4,6 +4,7 @@ description: Reference for the public, read-only Coinbase Tokenized Stocks API â
 sources:
 - docs.base.org:sdks/tokenized-stocks/overview
 - docs.base.org:sdks/tokenized-stocks/api-reference/list-nav-feed-addresses
+- docs.base.org:sdks/tokenized-stocks/api-reference/list-corporate-actions
 - base/docs:docs/sdks/tokenized-stocks/overview.mdx
 - base/docs:docs/sdks/tokenized-stocks/api-reference/list-tokenized-stocks.mdx
 - base/docs:docs/sdks/tokenized-stocks/api-reference/list-protocol-contract-addresses.mdx
@@ -38,6 +39,7 @@ https://api.coinbase.com/v1/tokenized-stocks
 | `GET` | `/images/{symbol}` | A `302` redirect to the token's icon. |
 | `GET` | `/prospectus/{ticker}` | A `302` redirect to the token's approved prospectus PDF. |
 | `GET` | `/prospectuses` | Tickers that currently have a cached prospectus, with ISINs where known. |
+| `GET` | `/corporate-actions` | Announced and applied corporate actions for all live tokens, or for one `ticker`. |
 | `GET` | `/corporate-actions/{id}` | One announced or applied corporate action. |
 | `GET` | `/nav-feeds` | The Chainlink NAV feed address for each token that has one. |
 
@@ -157,6 +159,24 @@ curl https://api.coinbase.com/v1/tokenized-stocks/prospectuses
 The body holds a `prospectuses` array in alphabetical order of the upper-cased ticker. Each item has a `ticker` and, if known, the underlying equity's `isin`. The tickers come back fully upper-cased (`AAPLC`, not `AAPLc`), which is fine because the prospectus endpoint ignores case. No PDF links are included; feed the ticker to the prospectus endpoint instead.
 
 The cache fills in the background. Until its first good refresh it can be empty, and then the `prospectuses` key can be absent altogether. This list tells you which prospectuses are on hand. It is not a list of tradable tokens. On 2026-10-17 it held 177 entries.
+
+## List corporate actions
+
+```bash
+curl https://api.coinbase.com/v1/tokenized-stocks/corporate-actions
+```
+
+With no parameters you get every corporate action across the live tokenized stocks. To narrow it to one stock, add a `ticker` query parameter. Case does not matter:
+
+```bash
+curl "https://api.coinbase.com/v1/tokenized-stocks/corporate-actions?ticker=GOOGLc"
+```
+
+The newest first announcement comes first, and `id` breaks ties. Each list entry is a summary: `id`, `uri`, `contract_address`, `symbol`, `description`, `status`, `announced_at`, and `applied_at` once the action has taken effect. The multipliers (`multiplier_before`, `multiplier_after`), the transaction hashes, and the full announcement history are not in the list. Pass the `id` to the single-action endpoint below to get them.
+
+Pages hold `100` entries unless you set `page_size`, which tops out at `500`. If the response has a `next_page_token`, send it back as `page_token` and repeat the same `ticker` and `page_size` values.
+
+A negative `page_size` or a broken `page_token` gets `400`. A ticker that is unknown, or that belongs to a test or non-live token, gets `404`. Stale or unavailable data gets `503`.
 
 ## Get a corporate action
 

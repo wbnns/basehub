@@ -202,28 +202,38 @@ The node still knows two more entry types, `0x02` (account creation) and `0x03` 
 
 ## Gas and fees
 
-```text
-intrinsic_gas = AA_BASE_COST + tx_payload_cost + nonce_key_cost + value_transfer_cost
-              + account_changes_cost + sender_auth_cost + payer_auth_cost
+These values follow the node's intrinsic gas schedule in `crates/common/base-tx/src/schedule.rs`. Older EIP-8430 drafts and older node builds used a different `AA_BASE_COST`, so do not mix numbers from them. In the metering line, `execution_gas_used` is what `calls` burn before refunds, and `gas_refund` is the refund after the [EIP-3529](https://eips.ethereum.org/EIPS/eip-3529) cap.
 
+```text
+sender_intrinsic = AA_BASE_COST + tx_payload_cost + first_call_cost + sender_access_cost
+                 + nonce_key_cost + value_transfer_cost + account_changes_cost + sender_auth_cost
+intrinsic_gas = sender_intrinsic + payer_auth_cost
+sender_floor = AA_BASE_COST + sender_auth_cost + first_call_cost + sender_access_cost
+             + value_transfer_cost + payload_floor
+metered_gas = max(sender_intrinsic + execution_gas_used - gas_refund, sender_floor) + payer_auth_cost
 effective_gas_limit = gas_limit + payer_gas_reserve
 ```
 
 | Part | Cost |
 |---|---|
-| `AA_BASE_COST` | 15,000 |
-| `tx_payload_cost` | 16 gas for each non-zero byte and 4 for each zero byte of the encoded transaction, not counting `payer_auth` |
-| `nonce_key_cost` | 0 for key `0`. 22,100 the first time a parallel key is used, then 5,000. 13,000 when nonces are off. |
+| `AA_BASE_COST` | 12,000 |
+| `tx_payload_cost` | 16 gas for each non-zero byte and 4 for each zero byte, counted only over the RLP-encoded `account_changes`, `calls`, and `metadata`. Envelope fields, `sender_auth`, and `payer_auth` are not counted. |
+| `first_call_cost` | 2,600 (a cold account access) when the first call, across all phases, goes to an address other than `sender`. Otherwise 0. |
+| `sender_access_cost` | 2,600 (a cold account access) when the decoded `payer` is set and is not `sender`. Otherwise 0. Open-payer mode sends `0x00`, which decodes to the zero address, so it pays this too. |
+| `nonce_key_cost` | 0 for key `0`. 22,100 the first time a parallel key is used (`nonce_sequence == 0`), then 5,000. 13,000 when nonces are off. |
 | `value_transfer_cost` | 6,000 for each call with `value > 0` and `to != sender` |
 | `account_changes_cost` | 4,600 for a delegation entry |
 | `sender_auth_cost` | 5,100 |
-| `payer_auth_cost` | 0 for self-pay. Otherwise 5,100, plus payload cost for the bytes of `payer_auth`. |
+| `payer_auth_cost` | 0 for self-pay (empty `payer`). Otherwise a flat 5,100, with no charge per byte of `payer_auth`. |
+| `payer_gas_reserve` | The same as `payer_auth_cost` |
 
-`gas_limit` pays for the sender's intrinsic gas and for the calls. The payer pays for its own authentication on top of `gas_limit`, up to `MAX_AUTHENTICATION_GAS` (100,000 in the node). An [EIP-7623](https://eips.ethereum.org/EIPS/eip-7623)-style calldata floor applies to the whole transaction, `payer_auth` included.
+`gas_limit` pays for `sender_intrinsic` and for the calls. The payer's authentication cost comes on top of `gas_limit`, not out of it.
+
+The [EIP-7623](https://eips.ethereum.org/EIPS/eip-7623)-style calldata floor covers exactly the bytes that `tx_payload_cost` counts. `payload_floor` is 10 gas per token, where a zero byte is 1 token and a non-zero byte is 4. Because they depend on state, `nonce_key_cost` and `account_changes_cost` stay out of `sender_floor`. `gas_limit` has to be at least as large as both `sender_intrinsic` and `sender_floor`. The floor does not shrink the gas the calls get, which is still `gas_limit - sender_intrinsic`.
 
 Fees use EIP-1559 rules over `effective_gas_limit`. Before execution, the node takes `effective_gas_limit * effective_gas_price` from the payer. After execution, the payer pays for the gas used and gets the rest back. Gas for payer authentication is not refunded.
 
-The node source shows how these numbers add up. `sender_auth_cost` is 3,000 for the `ECRECOVER` work plus one cold storage read (2,100). The 13,000 nonce-free charge is a fixed sum of storage costs for the replay buffer. For the precharge, the node prices the `payer_auth` bytes at the EIP-7623 floor rate. At settlement it uses the normal calldata rate, unless the floor applies to the whole transaction.
+The node source shows where the numbers come from. `AA_BASE_COST` equals the EIP-2780 base cost: one account access, one nonce write and one balance write. A sponsored transaction touches the sender's account as a second account, which is why `sender_access_cost` exists. `sender_auth_cost` is 3,000 for the `ECRECOVER` work plus one cold storage read (2,100), and a sponsored payer's authentication costs the same. The 13,000 nonce-free charge is a fixed sum of storage costs for the replay buffer.
 
 ## Receipts and RPC
 
