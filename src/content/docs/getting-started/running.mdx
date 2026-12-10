@@ -131,7 +131,7 @@ RETH_HISTORICAL_PROOFS_STORAGE_PATH=<path>
 
 With both set, the entrypoint runs the idempotent `proofs init` step and then starts the node with `--proofs-history --proofs-history.storage-path=<path>`. The first start backfills existing state into that proofs database, which takes roughly 24-48 hours on mainnet. You can skip it entirely by [restoring a proofs snapshot](/node-operations/snapshots/#proofs-snapshots).
 
-The earliest block these RPCs can answer for is whichever block the ExEx first ran from. When the ExEx is active the `--rpc.eth-proof-window` flag has no effect.
+The earliest block these RPCs can answer for is whichever block the ExEx first ran from. When the ExEx is active the `--rpc.eth-proof-window` flag has no effect. The rules this history store follows for reads, proofs, reorgs and pruning are listed in [Historical State Trie Invariants](/specifications/historical-state-trie/).
 
 Retention is set by `--proofs-history.window` (alias `--proofs.window`), counted in blocks rather than days. Because it is a block count, the time it covers depends on block time:
 

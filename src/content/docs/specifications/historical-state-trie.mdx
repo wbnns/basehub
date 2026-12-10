@@ -1,0 +1,35 @@
+---
+title: Historical State Trie Invariants
+description: The rules the node's historical state trie must keep as it imports blocks, answers past-state reads and proofs, survives reorgs, and prunes old data.
+sources:
+- base/base:docs/invariants/trie.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A Base node can keep account and storage state for blocks that are already behind the tip. This is the store behind proofs history (`--proofs-history`), which the `base-execution-trie` crate implements and the `base-proofs-extension` ExEx feeds. It answers point-in-time reads, account and storage proofs, and execution witnesses for past blocks. See [Running the node](/getting-started/running/) for how to turn it on and size its retention window.
+
+Upstream lists ten properties that this history must keep. They are grouped below the same way. Treat them as a contract: a store that breaks any of them is buggy, not just surprising.
+
+## Starting the history and adding blocks
+
+1. **One anchor per history.** The store begins from the full post-state of a single anchor block, as committed in that block's header. A partial import can only pick up again at the same anchor height and hash. To use another anchor, you must start a new history from scratch. Until the import completes, the store refuses both state requests and new blocks.
+2. **Blocks chain by hash.** A new block must point at the stored tip as its parent hash, and its height must be the tip height plus one. If either check fails, the store does not change.
+3. **A block lands whole or not at all.** The store adopts a block as its new tip only when the block's full post-state produces the state root in its header. The tip move and every state write for that block show up together, never partly.
+
+## Reads, proofs and witnesses for past blocks
+
+4. **Reads match the end of the chosen block.** An account or storage read gives the value at the requested address and key as of the end of the selected block. The trie holds no entry for deleted accounts or for storage slots whose value is zero. If a destroyed account comes back, it starts with empty storage. Slots from its earlier life do not return.
+5. **Roots and proofs follow the chosen state.** Roots and proofs come from the selected block's post-state, plus any overlay the caller asks for. An account proof shows that the address has the reported value, or does not exist, under the resulting state root. A storage proof shows the same for one slot under the account's storage root. An account that does not exist has no storage at all.
+6. **Witnesses can replay the block.** Execution and witness building both read the same view of the real parent block's post-state. The witness carries every piece of trie data needed to re-run the block or payload from that state and recompute its state root.
+
+## Reorgs, pruning and serving requests
+
+7. **Reorgs rebuild from a shared ancestor.** An unwind only cuts blocks off the end. The prefix that stays, including the oldest retained block, is left as it was. Reconciliation can replay from a common ancestor that sits before the fork point. After it succeeds, every retained state equals what a replay of the new chain would give.
+8. **Only canonical prefixes are reused.** On recovery, the store can keep a retained prefix only if every block in it is on the canonical chain. Blocks from an abandoned or unchecked tail cannot be served or built on until they are reconciled or rebuilt. A failed unwind does not make that tail safe to extend.
+9. **Pruning stays inside its limits.** Pruning can advance the oldest retained block, but never beyond the stored tip. It must not drop any block that, at prune time, is within the configured retention distance of the tip. Each block that survives keeps its state and proof commitments, also when a prune and a reorg happen at the same time.
+10. **Each request uses one canonical, retained view.** Every read, proof or execution witness the store serves comes from a single consistent view. In that view, the base block it needs is canonical and held by an initialized store. For a read or proof, the base is the block the caller asked for. For a block or payload witness, it is the real parent. When the caller names the base by hash, that hash must equal the canonical hash at its height. If pruning or a reorg makes such a view impossible, the request fails. It never falls back to another block's state.
+
+<Aside>
+In practice, rules 9 and 10 mean that a request for a block that is older than the retention window, or that is no longer canonical, returns an error. It does not return a nearby block's data.
+</Aside>

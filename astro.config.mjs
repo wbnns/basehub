@@ -442,6 +442,7 @@ export default defineConfig({
 						{ label: 'B20 Token Standard', slug: 'specifications/b20' },
 						{ label: 'Reth V2', slug: 'specifications/reth-v2' },
 						{ label: 'Transaction Event Journal', slug: 'specifications/transaction-events' },
+						{ label: 'Historical State Trie Invariants', slug: 'specifications/historical-state-trie' },
 						{ label: 'Glossary', slug: 'specifications/glossary' },
 					],
 				},
