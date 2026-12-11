@@ -8,7 +8,7 @@ sources:
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-Base exposes a single, fully EVM-compatible JSON-RPC API. There is now one public endpoint per network rather than separate standard and pre-confirmation URLs — every endpoint is Flashblocks-enabled, so the `pending` block tag resolves against pre-confirmed state with no change of host.
+Base exposes a single, fully EVM-compatible JSON-RPC API. Each network has one public endpoint. Pre-confirmation URLs no longer exist: since [Denim](/specifications/denim-200ms-blocks/) the sequencer seals a canonical block every 200ms, and the `pending` block tag simply points at the newest of those blocks.
 
 ## Networks
 
@@ -48,58 +48,58 @@ Flashblocks preconfirmations are gone. Since [Denim](/specifications/denim-200ms
 
 Base nodes implement the standard Ethereum namespaces plus a small set of Base-specific methods.
 
-- **`eth`** — core Ethereum protocol methods for accounts, blocks, transactions, gas, and logs. The `pending` tag resolves against pre-confirmed state.
+- **`eth`** — core Ethereum protocol methods for accounts, blocks, transactions, gas, and logs. A `pending` tag is still accepted, but it reads the latest canonical block.
 - **`net`** — network identification (`net_version`).
 - **`web3`** — client identification (`web3_clientVersion`).
 - **`debug`** — replay and tracing utilities for deep transaction inspection. Computationally expensive; availability depends on the node provider.
 - **`txpool`** — inspection of the local mempool.
 - **`base`** — Base-specific helpers, such as the mempool status check `base_transactionStatus` (served by your own node or a provider, not by the public endpoints).
-- **Flashblocks** — pre-confirmation methods (`eth_simulateV1`) and WebSocket streams (`newFlashblockTransactions`, `pendingLogs`, `newFlashblocks`). The streaming subscriptions need a WebSocket-enabled node provider.
+- **Flashblocks (retired)** — the former pre-confirmation methods (`eth_simulateV1`) and WebSocket streams (`newFlashblockTransactions`, `pendingLogs`, `newFlashblocks`). `eth_simulateV1` now runs against canonical state; the streams are kept only as a reference for older integrations.
 - **`optimism`** — rollup-node methods served by the consensus client rather than the execution layer, including `optimism_outputAtBlock` for retrieving an L2 output root.
 
 ## Method index
 
 ### Ethereum JSON-RPC API
 
-Methods marked with a check mark support the `"pending"` block tag, which resolves against the pre-confirmed Flashblock in progress.
+Every method that takes a block parameter accepts `"pending"`, but on Base it returns the same data as `"latest"`. See [Block parameters](#block-parameters).
 
-| Method | Description | Flashblocks `pending` |
-| :--- | :--- | :--- |
-| [eth_blockNumber](/api-reference/eth/eth_blocknumber/) | Current block number | — |
-| [eth_getBalance](/api-reference/eth/eth_getbalance/) | Account ETH balance | yes |
-| [eth_getTransactionCount](/api-reference/eth/eth_gettransactioncount/) | Account nonce / tx count | yes |
-| [eth_getCode](/api-reference/eth/eth_getcode/) | Deployed contract bytecode | yes |
-| [eth_getStorageAt](/api-reference/eth/eth_getstorageat/) | Contract storage slot value | yes |
-| [eth_call](/api-reference/eth/eth_call/) | Execute read-only call | yes |
-| [eth_getBlockByNumber](/api-reference/eth/eth_getblockbynumber/) | Block data by number | yes |
-| [eth_getBlockByHash](/api-reference/eth/eth_getblockbyhash/) | Block data by hash | — |
-| [eth_getBlockReceipts](/api-reference/eth/eth_getblockreceipts/) | All receipts for a block | yes |
-| [eth_getBlockTransactionCountByNumber](/api-reference/eth/eth_getblocktransactioncountbynumber/) | Tx count by block number | yes |
-| [eth_getBlockTransactionCountByHash](/api-reference/eth/eth_getblocktransactioncountbyhash/) | Tx count by block hash | — |
-| [eth_getTransactionByHash](/api-reference/eth/eth_gettransactionbyhash/) | Transaction data by hash | — |
-| [eth_getTransactionByBlockHashAndIndex](/api-reference/eth/eth_gettransactionbyblockhashandindex/) | Tx by block hash and index | — |
-| [eth_getTransactionByBlockNumberAndIndex](/api-reference/eth/eth_gettransactionbyblocknumberandindex/) | Tx by block number and index | — |
-| [eth_getTransactionReceipt](/api-reference/eth/eth_gettransactionreceipt/) | Receipt for a mined tx | — |
-| [eth_sendRawTransaction](/api-reference/eth/eth_sendrawtransaction/) | Submit signed transaction | — |
-| [eth_gasPrice](/api-reference/eth/eth_gasprice/) | Current gas price | — |
-| [eth_maxPriorityFeePerGas](/api-reference/eth/eth_maxpriorityfeepergas/) | Max priority fee estimate | — |
-| [eth_feeHistory](/api-reference/eth/eth_feehistory/) | Historical base fee and rewards | — |
-| [eth_estimateGas](/api-reference/eth/eth_estimategas/) | Estimate gas for a tx | yes |
-| [eth_getLogs](/api-reference/eth/eth_getlogs/) | Query event logs by filter | yes |
-| [eth_chainId](/api-reference/eth/eth_chainid/) | Network chain ID | — |
-| [eth_syncing](/api-reference/eth/eth_syncing/) | Node sync status | — |
-| [net_version](/api-reference/eth/net_version/) | Network version ID | — |
-| [web3_clientVersion](/api-reference/eth/web3_clientversion/) | Client version string | — |
-| [eth_subscribe](/api-reference/eth/eth_subscribe/) | Subscribe to events (WSS) | yes |
-| [eth_unsubscribe](/api-reference/eth/eth_unsubscribe/) | Cancel a subscription (WSS) | — |
+| Method | Description |
+| :--- | :--- |
+| [eth_blockNumber](/api-reference/eth/eth_blocknumber/) | Current block number |
+| [eth_getBalance](/api-reference/eth/eth_getbalance/) | Account ETH balance |
+| [eth_getTransactionCount](/api-reference/eth/eth_gettransactioncount/) | Account nonce / tx count |
+| [eth_getCode](/api-reference/eth/eth_getcode/) | Deployed contract bytecode |
+| [eth_getStorageAt](/api-reference/eth/eth_getstorageat/) | Contract storage slot value |
+| [eth_call](/api-reference/eth/eth_call/) | Execute read-only call |
+| [eth_getBlockByNumber](/api-reference/eth/eth_getblockbynumber/) | Block data by number |
+| [eth_getBlockByHash](/api-reference/eth/eth_getblockbyhash/) | Block data by hash |
+| [eth_getBlockReceipts](/api-reference/eth/eth_getblockreceipts/) | All receipts for a block |
+| [eth_getBlockTransactionCountByNumber](/api-reference/eth/eth_getblocktransactioncountbynumber/) | Tx count by block number |
+| [eth_getBlockTransactionCountByHash](/api-reference/eth/eth_getblocktransactioncountbyhash/) | Tx count by block hash |
+| [eth_getTransactionByHash](/api-reference/eth/eth_gettransactionbyhash/) | Transaction data by hash |
+| [eth_getTransactionByBlockHashAndIndex](/api-reference/eth/eth_gettransactionbyblockhashandindex/) | Tx by block hash and index |
+| [eth_getTransactionByBlockNumberAndIndex](/api-reference/eth/eth_gettransactionbyblocknumberandindex/) | Tx by block number and index |
+| [eth_getTransactionReceipt](/api-reference/eth/eth_gettransactionreceipt/) | Receipt for a mined tx |
+| [eth_sendRawTransaction](/api-reference/eth/eth_sendrawtransaction/) | Submit signed transaction |
+| [eth_gasPrice](/api-reference/eth/eth_gasprice/) | Current gas price |
+| [eth_maxPriorityFeePerGas](/api-reference/eth/eth_maxpriorityfeepergas/) | Max priority fee estimate |
+| [eth_feeHistory](/api-reference/eth/eth_feehistory/) | Historical base fee and rewards |
+| [eth_estimateGas](/api-reference/eth/eth_estimategas/) | Estimate gas for a tx |
+| [eth_getLogs](/api-reference/eth/eth_getlogs/) | Query event logs by filter |
+| [eth_chainId](/api-reference/eth/eth_chainid/) | Network chain ID |
+| [eth_syncing](/api-reference/eth/eth_syncing/) | Node sync status |
+| [net_version](/api-reference/eth/net_version/) | Network version ID |
+| [web3_clientVersion](/api-reference/eth/web3_clientversion/) | Client version string |
+| [eth_subscribe](/api-reference/eth/eth_subscribe/) | Subscribe to events (WSS) |
+| [eth_unsubscribe](/api-reference/eth/eth_unsubscribe/) | Cancel a subscription (WSS) |
 
 ### Flashblocks API
 
-Pre-confirmation methods that deliver sub-second transaction signals on Base. They let you read state, simulate bundles, and stream events up to ~1.8 seconds ahead of block sealing. The streaming methods require a WebSocket-enabled node provider.
+These methods once served Flashblocks pre-confirmation data. [Denim](/specifications/denim-200ms-blocks/) retired Flashblocks, and Base shut off the public Flashblocks streams on November 19, 2026. The pages remain as a reference; [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/) names the replacement for each method.
 
 | Method | Description |
 | --- | --- |
-| [eth_simulateV1](/api-reference/flashblocks/eth_simulatev1/) | Simulate transaction bundles against pre-confirmed state |
+| [eth_simulateV1](/api-reference/flashblocks/eth_simulatev1/) | Simulate transaction bundles against canonical state |
 | [base_transactionStatus](/api-reference/flashblocks/base_transactionstatus/) | Check whether a transaction has been received by the mempool |
 | [newFlashblockTransactions](/api-reference/flashblocks/newflashblocktransactions/) | Subscribe to individual pre-confirmed transactions |
 | [pendingLogs](/api-reference/flashblocks/pendinglogs/) | Subscribe to filtered logs from pre-confirmed transactions |
@@ -140,7 +140,7 @@ All requests are HTTP `POST` with `Content-Type: application/json`.
 {
   "jsonrpc": "2.0",
   "method": "eth_getBalance",
-  "params": ["0x742d35Cc6634C0532925a3b8D4C9dD0b4f3BaEa", "pending"],
+  "params": ["0x742d35Cc6634C0532925a3b8D4C9dD0b4f3BaEa", "latest"],
   "id": 1
 }
 ```
@@ -184,7 +184,7 @@ All requests are HTTP `POST` with `Content-Type: application/json`.
 | Value | Resolves to |
 | --- | --- |
 | `"latest"` | Most recently sealed block |
-| `"pending"` | **Current Flashblock in progress (~200ms resolution)** |
+| `"pending"` | Still accepted, but resolves to the latest canonical block. Prefer `"latest"`. |
 | `"safe"` | Latest safe block |
 | `"finalized"` | Latest finalized block |
 | `"earliest"` | Genesis block |

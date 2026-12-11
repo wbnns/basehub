@@ -19,7 +19,7 @@ Returns the compiled bytecode at a given address. Returns `"0x"` for externally 
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
 | 1 | `address` | string | The 20-byte address to query. Required. |
-| 2 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Required. |
+| 2 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. Required. |
 
 ## Returns
 

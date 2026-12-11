@@ -1,0 +1,167 @@
+---
+title: Base Earn with Server-Side Signers
+description: Running Base Earn deposits and exits through an MPC, custodial, or server-side signer behind a policy engine — role separation, pre-signing checks, per-operation allowlists, pooled-wallet accounting, vault risk, and how to test before going live.
+sources:
+- docs.base.org:sdks/base-earn/custodial-integration
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Most [Base Earn API](/api-reference/base-earn-api/) examples assume an end user approves each batch in a browser wallet. This guide covers the other case: your backend owns the key. That key might sit in an MPC wallet, behind a custodian's transaction API, or in a server-side signer gated by your own policy engine. The pattern fits institutions, broker-dealers, neobanks, and fintechs, where nobody connects a personal wallet to Morpho or Upshift.
+
+<Aside type="note">
+Base holds neither funds nor keys at any point. The API only assembles unsigned calls. Signing and broadcasting happen inside your signer, and the key never leaves it.
+</Aside>
+
+If an end user signs in their own wallet, follow the wallet execution steps on the [Base Earn API](/api-reference/base-earn-api/#executing-the-returned-batch) page instead.
+
+## Keep four roles apart
+
+Treat each of these as a distinct responsibility, in your system design, in your policy rules, and in what you tell customers.
+
+| Role | Held by | Meaning |
+| --- | --- | --- |
+| Approves | Your policy engine or sign-off workflow | Rules on whether one specific operation may proceed, before any signature exists. |
+| Signs | Your MPC, custodial, or server-side signer | Owns the key and signs only what was approved. |
+| Holds vault shares | The signing wallet address on Base | The share token (steakUSDC, upXRP, and so on) lands at this address. |
+| Holds deposited assets | The protocol contracts (Morpho or Upshift) | Once deposited, the assets live in the protocol's contracts. They are not in the wallet, and Base never has them. |
+
+For a custodial business, the expected setup is a **dedicated non-custodial Earn wallet** run by your server-side signer and policy engine. Depositing straight out of a qualified-custody omnibus account needs sign-off from your legal and compliance teams first. Whether a deposit changes who legally holds a customer's assets is a question for your lawyers; the API has no opinion on it.
+
+## How funds move
+
+```mermaid
+sequenceDiagram
+    participant U as End user or ops UI
+    participant B as Partner backend
+    participant A as Base Earn API
+    participant P as Policy engine and signer
+    participant V as Vault on Base Mainnet
+    participant R as Base RPC
+
+    U->>B: Request deposit
+    B->>A: POST /earn/v1/lend/deposit
+    A-->>B: Unsigned calls[] and capabilities.dataSuffix
+    B->>P: Submit calls for approval
+    P->>P: Verify allowlist and limits, then sign
+    P->>V: Broadcast transactions
+    B->>R: Confirm successful receipts
+    B->>A: GET /earn/v1/lend/positions
+    A-->>B: Updated shares and balances
+```
+
+1. **Request.** Your backend calls `https://api.base.org/earn/v1` with the Earn wallet address, `vaultId`, `assets`, and `builderCode`.
+2. **Build.** You get back unsigned `calls[]`, and on most writes a `capabilities.dataSuffix` as well. Nothing is signed at this stage.
+3. **Approve and sign.** The policy engine tests every call against your rules. Only then does the signer sign, using keys under your control.
+4. **Settle.** The signer broadcasts to Base Mainnet and the vault takes custody of the deposit. Vaults send no callback, so confirm each receipt yourself over a Base RPC and then read the new position from `GET /earn/v1/lend/positions`.
+
+## Feeding calls to the signer
+
+An abbreviated deposit response:
+
+```json
+{
+  "version": "2.0.0",
+  "from": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+  "chainId": "0x2105",
+  "calls": [
+    { "to": "0x8335…2913", "value": "0", "data": "0x095ea7b3…" },
+    { "to": "0x0C7B…e815", "value": "0", "data": "0x6e553f65…" }
+  ],
+  "capabilities": { "dataSuffix": "0xa26161…8021" }
+}
+```
+
+Hand each entry of `calls[]` to the signer in the order received, passing `to`, `data`, and `value`. `value` is a decimal wei string and is `"0"` on every lending call.
+
+### When sequential signing is allowed
+
+Sending the calls one after another is fine only if the plan asks for nothing your signer cannot do. Halt and escalate when:
+
+- the plan sets `atomicRequired: true` — an atomic plan must never be broken into separate transactions; or
+- `capabilities` includes a key your signer does not support — unknown keys must not be quietly discarded.
+
+When `capabilities.dataSuffix` is present:
+
+- A signer that can batch forwards it as a capability through EIP-5792 (`wallet_sendCalls`).
+- A sequential EVM signer first checks that the suffix is a hex string, then appends it, minus the `0x` prefix, to the `data` of every call. That suffix is your ERC-8021 builder code attribution. Make sure both your policy engine and each target contract tolerate trailing bytes. Morpho vault and bundler targets do. For Upshift, test trailing-byte acceptance before you switch it on in the policy engine, and skip the suffix there if it is rejected. Do not carve out a blanket exemption for arbitrary trailing calldata.
+
+Wait for a successful receipt before the next call goes out. If the `approve` lands but the `deposit` reverts, do not just resubmit the old plan. Check the allowance now on chain, reconcile it, and request fresh calls.
+
+### Checks before anything is signed
+
+The policy engine must, for every call:
+
+1. Pin `from` to the intended Earn wallet.
+2. Confirm the chain is `8453` (Base Mainnet). The response encodes `chainId` as the hex string `"0x2105"`, so compare against that string or against the parsed integer `8453`.
+3. Decode the calldata with an **ABI your team reviewed independently**. Never derive selectors or ABIs from what the API sends back.
+4. Check that the beneficiary (`receiver` or `owner`), token, spender, amount, and any nested calls are exactly what was approved.
+5. Insist that `value` is `0`, since lending never moves ETH.
+
+Anything with a target, spender, beneficiary, or chain ID outside your allowlist gets rejected, whatever the API returned.
+
+### Allowlists per operation
+
+Write separate rules for each operation so a deposit rule cannot accidentally block an exit. Build the target list from `GET /earn/v1/lend/vaults` (`vaultAddress`, `asset.address`, and the share token), and have your team review it before anything is allowed.
+
+| Operation | What to allow |
+| --- | --- |
+| Deposit (either provider) | An ERC-20 `approve` on the underlying token (USDC for Morpho, cbXRP for Upshift) naming the reviewed vault as spender, followed by the vault's deposit call. |
+| Morpho withdrawal (synchronous) | A single API response can hold **two** transactions: a share-token `approve`, then a withdrawal through Morpho Bundler3. Allow the reviewed share token, the spender, and the Bundler3 target, not just the vault. |
+| Upshift `request-withdraw` | `requestRedeem`, which may be preceded by a share-token `approve`. Allow both. |
+| Upshift `claim` | A separate, later call that is valid once the UTC `claimDate` has passed. |
+
+Layer per-transaction amount caps, daily totals, and velocity limits on top of these rules.
+
+<Aside type="tip">
+If approval takes longer than a few minutes, ask the API for new calls. It reads chain state only when it builds them, and liquidity and prices keep moving.
+</Aside>
+
+## One wallet per user, or one pooled wallet
+
+The API does not know who owns the money behind an address. It tracks whatever onchain `address` you send.
+
+- **Per-user addresses.** Give every end user or entity its own Earn wallet and pass that as `address`. Each address is one onchain position, so position and earnings reads need no internal split.
+- **Pooled (omnibus) wallet.** Many end users share one address, and the API only sees the combined position. Your ledger must store the **exact number of shares minted to each user at deposit**, not the principal they put in. Splitting by principal hands earlier yield to people who joined later. Reconcile that ledger regularly against the shares in the wallet and against any Upshift redemptions still pending. With Upshift, requested shares leave the wallet as soon as the withdrawal is requested, and all requests for the same receiver on the same UTC date collapse into one queue entry.
+
+## Vault diligence and liquidations
+
+Regulated buyers usually want to know who runs a vault and what happens in a crash. Read the [Morpho](https://docs.morpho.org/) or [Upshift](https://www.upshift.finance/) documentation for each vault and do your own review; the summary below is factual background, not legal, investment, or risk advice.
+
+**How Morpho vaults are curated.** Each Morpho Blue market fixes its parameters at creation, including the collateral asset and the liquidation loan-to-value (LLTV). Independent curators such as Steakhouse and Gauntlet decide which markets a vault lends into and set supply caps. Borrowers lock collateral and borrow the vault's asset, for example USDC, and lenders collect the interest. The steakUSDC vault in the catalog deposits into the Steakhouse USDC Morpho vault.
+
+**What liquidation means for lenders.** When a borrower's debt grows too large for their collateral, the position can be liquidated. Third-party liquidators may repay some or all of the debt in the loan asset and take collateral at a discount — this is neither guaranteed nor a payout to anyone. If collateral prices drop faster than liquidators react, or onchain liquidity is thin, a market can be left with bad debt, and **that bad debt can lower the vault's share value**. Yield floats, withdrawal liquidity is finite, and nothing is guaranteed. Smart contract bugs, oracle failures, and curator choices are further risks.
+
+**Upshift vaults** such as the Clearstar cbXRP vault follow their curator's own strategy rather than Morpho lending markets. Review that vault's documentation, fees, and withdrawal terms before the policy engine allows it.
+
+## Exits
+
+Each vault's `withdrawalMode` tells you which exit to build.
+
+| | Morpho | Upshift |
+| --- | --- | --- |
+| `withdrawalMode` | `synchronous` | `queued` |
+| Flow | `POST /earn/v1/lend/withdraw` with `assets` and `maxSlippageBps` | `POST /earn/v1/lend/request-withdraw` with `shares`, wait for the UTC `claimDate`, then `POST /earn/v1/lend/claim` |
+| Timing | Immediate, as long as the vault has liquidity | A wait set by `redemptionLagSeconds` |
+| What the policy engine approves | Up to two transactions from one response (approve, then withdrawal) | The request (possibly with an approve), and later a separate claim |
+
+For Upshift, record the `claimDate` from the mined request rather than the estimate, because it can slip into the next UTC day. Before building the claim, confirm it is ready with `GET /earn/v1/lend/redemptions`.
+
+## Testing before launch
+
+There is no testnet: `base-sepolia` is unsupported, and any network other than `base` returns `400`. Work through these stages in order.
+
+1. **Unsigned plans and ABI decoding, no funds.** Build plans for every operation, decode them against your reviewed ABIs, and push them through the policy engine without signing. This is the main test of your allowlist.
+2. **Mainnet fork (optional).** To exercise the signing path, fork from a Base Mainnet RPC such as `https://mainnet.base.org`. Use an RPC that only reaches the fork, and a test signer that cannot broadcast to production. The hosted API still reads live mainnet state, so this proves signing and rules, not vault behavior.
+
+   ```bash
+   anvil --fork-url "$BASE_MAINNET_RPC_URL"
+   ```
+
+3. **A small mainnet amount.** From a dedicated test wallet holding a little ETH for gas, deposit about 1 USDC (`assets: "1000000"`), read the position, and withdraw. That covers Morpho only. If you plan to offer Upshift, run its request, wait, and claim flow as a separate test.
+
+## Related
+
+- [Base Earn API](/api-reference/base-earn-api/) — endpoints, amounts, lending flows, and error codes.
+- [DeFi Integrations](/integration-guides/defi-integrations/) — swaps, lending, and borrowing in user-facing apps.
+- [Builder Codes](/integration-guides/builder-codes/) — where the `dataSuffix` attribution comes from.

@@ -18,7 +18,7 @@ Returns information about a block identified by its number.
 
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
-| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Required. |
+| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. Required. |
 | 2 | `fullTransactions` | boolean | When `true`, returns full transaction objects; when `false`, returns only transaction hashes. Required. |
 
 ## Returns

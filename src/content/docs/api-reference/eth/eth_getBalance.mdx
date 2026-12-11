@@ -19,7 +19,7 @@ Returns the ETH balance of an address at a given block.
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
 | 1 | `address` | string | The 20-byte address to query. Required. |
-| 2 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Pass `"pending"` for the pre-confirmed balance. Required. |
+| 2 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. Required. |
 
 ## Returns
 

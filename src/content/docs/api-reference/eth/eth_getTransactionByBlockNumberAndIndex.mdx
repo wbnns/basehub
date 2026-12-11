@@ -11,7 +11,7 @@ Returns information about a transaction identified by a block number and the tra
 
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
-| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Required. |
+| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. A `"pending"` tag is accepted but reads the latest block; use `"latest"`. Required. |
 | 2 | `index` | string | The transaction index position as a hexadecimal integer. Required. |
 
 ## Returns

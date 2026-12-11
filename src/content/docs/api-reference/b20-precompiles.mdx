@@ -2,6 +2,7 @@
 title: B20 Precompile Reference
 description: Selector-level reference for the B20 token, Asset and Stablecoin variants, factory, policy registry, and activation registry precompiles.
 sources:
+- docs.base.org:specifications/b20/reference/interfaces/ib20-factory/create-b20
 - base/docs:docs/base-chain/specs/reference/b20/interfaces/IB20.mdx
 - base/docs:docs/base-chain/specs/reference/b20/interfaces/IB20Asset.mdx
 - base/docs:docs/base-chain/specs/reference/b20/interfaces/IB20Stablecoin.mdx
@@ -210,6 +211,38 @@ Every B20 token comes into existence through this one precompile.
 | `getB20Address` | `0x8c30260f` | Tells you which address `createB20` would pick for `(variant, sender, salt)`. It never reverts. |
 | `isB20` | `0xfa19b927` | Whether this factory made `token`, read straight off the address prefix. It never reverts. |
 | `isB20Initialized` | `0x6a45ba98` | Whether `createB20` finished at `token`. It flips once and stays there. |
+
+### Encoding `params` for `createB20`
+
+The full signature is `createB20(uint8,bytes32,bytes,bytes[])`. Its `params` argument carries one creation struct per variant, and both structs open with `uint8 version`, which is `1` today:
+
+```solidity
+struct B20AssetCreateParams {
+    uint8 version;        // Currently 1
+    string name;
+    string symbol;
+    address initialAdmin; // address(0) for no admin
+    uint8 decimals;       // 6 to 18, immutable
+}
+
+struct B20StablecoinCreateParams {
+    uint8 version;        // Currently 1
+    string name;
+    string symbol;
+    address initialAdmin; // address(0) for no admin
+    string currency;      // Uppercase A-Z, immutable
+}
+```
+
+Encode the struct as a single tuple value, such as `abi.encode(B20StablecoinCreateParams({...}))`. The ABI types are `(uint8,string,string,address,uint8)` for Asset and `(uint8,string,string,address,string)` for Stablecoin. The strings make the tuple dynamic, so a correct encoding begins with a 32-byte offset word (`0x20`) and only then the padded `version`.
+
+<Aside type="caution">
+Two encodings look plausible but fail to decode: passing the five fields as separate top-level arguments, and prefixing a raw single-byte version. Both lose the leading `0x20` offset word.
+</Aside>
+
+In viem, hand the struct over as one tuple parameter: `encodeAbiParameters(parseAbiParameters("(uint8 version,string name,string symbol,address initialAdmin,string currency)"), [{ version: 1, ... }])`.
+
+If you build the calldata yourself, that tuple encoding is only the payload of the outer `bytes params`. After the selector come four head words: `variant`, `salt`, the offset of the `params` tail, and the offset of the `initCalls` tail, with offsets counted in bytes from the end of the selector. The `params` tail is a length word (the payload size in bytes) followed by the whole payload, leading tuple offset included, right-padded to a 32-byte boundary. Strip only the `0x` from a hex payload before concatenating. The `initCalls` tail comes after the padded `params` tail; an empty `bytes[]` is a single zero length word.
 
 ## IPolicyRegistry
 

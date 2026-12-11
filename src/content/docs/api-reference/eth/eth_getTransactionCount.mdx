@@ -19,7 +19,7 @@ Returns the number of transactions sent from an address. The value is the accoun
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `address` | string | Yes | The 20-byte address to query. |
-| `block` | string | Yes | A block number in hex, or one of `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. |
+| `block` | string | Yes | A block number in hex, or one of `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. |
 
 ## Returns
 

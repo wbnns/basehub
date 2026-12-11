@@ -22,7 +22,7 @@ The public Base RPC endpoints (`mainnet.base.org`, `sepolia.base.org`) now serve
 
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
-| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Required. |
+| 1 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. Required. |
 
 ## Returns
 

@@ -21,6 +21,7 @@ sources:
 - docs.base.org:sdks/base-earn/api-reference/get-redemption
 - docs.base.org:sdks/base-earn/api-reference/claim
 - docs.base.org:sdks/base-earn/api-reference/borrow
+- docs.base.org:sdks/base-earn/custodial-integration
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -49,6 +50,10 @@ https://api.base.org
 Every path below hangs off this base URL (the lend routes live under `/earn/v1`). There is no API key and no account. Reads need nothing at all. Every write must carry your app's `builderCode` from [Base Dashboard](https://dashboard.base.org); see [Builder Codes](/integration-guides/builder-codes/). `GET` routes take query parameters, and `POST` routes take a JSON body.
 
 The `address` field is always the end user's wallet. It becomes `from` in the batch the API hands back, so nothing the API returns can move funds until that wallet signs.
+
+**Server-side only.** The API sends no browser CORS headers, and an `OPTIONS` preflight gets `405`. Route requests through your backend and pass the unsigned batch on to whichever client signs it.
+
+**Mainnet only.** `network=base` (Base Mainnet, chain ID 8453) is the one supported network; asking for `base-sepolia` returns `400`. The safest first test needs no funds and no wallet: request a plan, then decode its `calls[]` (targets, selectors, amounts, and the `dataSuffix` capability) without signing. When you are ready to sign, use a tiny mainnet amount such as 1 USDC. A local fork (`anvil --fork-url https://mainnet.base.org`) is riskier than it looks. Point both the signer and the RPC client that polls receipts at the fork (`http://127.0.0.1:8545` by default), or you can end up signing on Base Mainnet by mistake. The hosted API keeps reading live mainnet state, so the calls it returns match mainnet balances and allowances, not the fork's.
 
 ## Endpoints
 
@@ -118,6 +123,12 @@ Write routes return an unsigned call batch in the style of [EIP-5792](https://ei
 4. Wait for success, stop at the first failure, then reload positions. A `200` from the API is not a finished deposit or withdrawal.
 
 The API checks chain state when it builds the batch, but balances, prices, and liquidity can move before the transaction lands. Ask for a fresh batch if the user waits before signing. Lend batches with no atomic requirement can run one call at a time from a plain EOA, waiting for each receipt. A batch that requires atomicity must go to a wallet that can honor it. Do not fall back to sending calls one by one. If an approval lands but a later call fails, inspect the state and request a new batch instead of replaying the old one. When calling JSON-RPC directly, convert the decimal `value` to a hex quantity.
+
+**Handling `dataSuffix`.** Morpho writes return `capabilities.dataSuffix` as a bare hex string (`"0x..."`). EIP-5792 wants an object with a `value` and an optional `optional` boolean, so wrap the bare string as `{ value }` before passing it to `wallet_sendCalls`. Leave `optional` unset or `false`. That way a wallet that cannot append the suffix refuses the request rather than sending it without attribution. Never set `optional: true` on the API's suffix. Treat `null`, `""`, odd-length or non-hex strings, and malformed objects as errors. An absent suffix, or `"0x"`, needs no action.
+
+**Plain EOAs.** An EOA has no wallet capabilities, so it sends the calls as separate transactions, usually the `approve` and then the deposit or withdrawal. Validate the suffix the same way, then append it without its leading `0x` to each call's `data` to keep attribution. If the plan requires atomic execution, or carries any capability besides `dataSuffix`, stop and use a wallet that supports it.
+
+When your backend holds the signing key (an MPC wallet, a custodian, or a server-side signer behind a policy engine), see [Base Earn with Server-Side Signers](/integration-guides/base-earn-server-side-signers/) for pre-signing checks, allowlists, and pooled-wallet accounting.
 
 ## Morpho Borrow (coming soon)
 

@@ -370,6 +370,7 @@ export default defineConfig({
 						{ label: 'Tokenized Stocks', slug: 'integration-guides/tokenized-stocks' },
 						{ label: 'Accept Payments', slug: 'integration-guides/accept-payments' },
 						{ label: 'DeFi Integrations', slug: 'integration-guides/defi-integrations' },
+						{ label: 'Base Earn with Server-Side Signers', slug: 'integration-guides/base-earn-server-side-signers' },
 						{ label: 'Private Transactions', slug: 'integration-guides/private-transactions' },
 					],
 				},

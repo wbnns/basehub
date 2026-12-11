@@ -127,6 +127,19 @@ totalFee = gasUsed * (baseFee + priorityFee) + l1Fee + operatorFee
 3. Pass the serialized transaction to `getL1Fee` on the `GasPriceOracle` for `l1Fee`.
 4. Call `getOperatorFee(gasUsed)` on the `GasPriceOracle` for `operatorFee`. It is zero while the operator fee parameters are zero.
 
+That formula is for ordinary L2 transactions, so look at the transaction type before you run the estimators. A [deposit transaction](/network/bridging-and-withdrawals/) (`0x7e`) owes no L1 data fee and no operator fee on Base, whatever the block's fee parameters say, because its L2 gas was already bought on L1. The exemption belongs to the deposit itself: a later L2 transfer of the deposited funds pays the normal fees.
+
+For example, the [receipt of this Base Mainnet L1 attributes deposit](https://basescan.org/tx/0xb0687040b0616f8389ceb4faf02d4fa9ab93e91ed95774579385ab9c303feb76) shows `type: 0x7e`, `gasUsed: 0xb4a2` (46,242 gas), `effectiveGasPrice: 0x0`, and `l1Fee: 0x0`:
+
+```text
+L2 execution fee = 46,242 × 0 = 0
+L1 data fee      = 0
+Operator fee     = 0
+Total on Base    = 0
+```
+
+The operator fee is zero here because of the transaction type, not because of the block's operator fee settings. When you start a deposit from Ethereum, that L1 transaction carries its own, separate fee.
+
 For a fiat figure, multiply by an ETH price, and note which price and timestamp you used: fees and price both move.
 
 After the fact, the receipt from [`eth_getTransactionReceipt`](/api-reference/eth/eth_gettransactionreceipt/) tells you what was paid. `gasUsed * effectiveGasPrice` gives the L2 execution fee, and `l1Fee` gives the L1 security fee.

@@ -12,7 +12,7 @@ Returns historical gas data for a contiguous range of blocks, including per-bloc
 | Position | Name | Type | Description |
 | --- | --- | --- | --- |
 | 1 | `blockCount` | string \| number | Number of blocks to return. Decimal or hexadecimal integer. The maximum is typically 1024. Required. |
-| 2 | `newestBlock` | string | The highest block to include, as a block number in hex or a block tag (`"latest"`, `"pending"`, etc.). Required. |
+| 2 | `newestBlock` | string | The highest block to include, as a block number in hex or a block tag (`"latest"`, `"pending"`, etc.). A `"pending"` tag works but reads the latest block, so `"latest"` is the clearer choice. Required. |
 | 3 | `rewardPercentiles` | array | Array of percentile values (0–100) to sample from each block's priority fees. For example, `[25, 50, 75]` returns the 25th, 50th, and 75th percentile priority fees. Required. |
 
 ## Returns

@@ -20,7 +20,7 @@ Returns the value held at a storage position for a given contract address.
 | --- | --- | --- | --- |
 | 1 | `address` | string | The 20-byte address that owns the storage. Required. |
 | 2 | `position` | string | The storage slot position as a hexadecimal integer. Required. |
-| 3 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. Required. |
+| 3 | `block` | string | Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`. Required. |
 
 ## Returns
 

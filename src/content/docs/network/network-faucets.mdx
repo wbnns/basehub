@@ -12,7 +12,7 @@ Multiple providers dispense free Base Sepolia testnet ETH (and a few support mai
 
 ## Coinbase Developer Platform
 
-The [Coinbase Developer Platform Faucet](https://portal.cdp.coinbase.com/onchain-tools/faucet) hands out up to 0.1 testnet ETH per 24 hours on Base Sepolia, and also drips USDC, EURC, and cbBTC.
+The [Coinbase Developer Platform Faucet](https://portal.cdp.coinbase.com/onchain-tools/faucet) pays out 0.0001 Base Sepolia ETH per claim, with up to 1,000 claims in a 24-hour window. It also drips EURC, cbBTC, and USDC (1 USDC per claim, at most 10 claims per 24 hours).
 
 <Aside type="note">
 Use the [Portal UI](https://portal.cdp.coinbase.com/onchain-tools/faucet) or call the faucet [programmatically](https://docs.cdp.coinbase.com/faucets/introduction/quickstart) with the `@coinbase/cdp-sdk`. The [CDP Faucet docs](https://docs.cdp.coinbase.com/faucets/introduction/welcome#evm-compatible) cover claim limits and supported assets.
@@ -28,10 +28,10 @@ Connect via EOA or social login to claim Base Sepolia funds.
 
 ## Alchemy
 
-The [Alchemy Faucet](https://www.alchemy.com/faucets/base-sepolia) requires a free Alchemy account and dispenses Base Sepolia testnet ETH.
+The [Alchemy Faucet](https://www.alchemy.com/faucets/base-sepolia) gives 0.1 Base Sepolia ETH, and you do not need an Alchemy account to use it.
 
 <Aside type="note">
-Limited to one claim per 24 hours.
+One claim per 24 hours. The receiving wallet must hold at least 0.001 ETH and have some transaction history on Ethereum Mainnet, and its testnet balance must be low.
 </Aside>
 
 ## Bware Labs
@@ -63,7 +63,7 @@ Sepolia drips are rate-limited per 24 hours; mainnet ETH can only be claimed onc
 The [QuickNode Faucet](https://faucet.quicknode.com/base/sepolia) is a multi-chain faucet that dispenses Base Sepolia testnet ETH.
 
 <Aside type="note">
-Limited to one drip per network every 12 hours.
+Limited to one drip per network every 12 hours, and the wallet needs a small mainnet balance. The faucet shows the drip size after you enter your address.
 </Aside>
 
 ## LearnWeb3
@@ -84,7 +84,7 @@ Each wallet can claim up to 0.5 ETH every 24 hours.
 
 ## Test USDC from Circle
 
-For test USDC rather than ETH, use the [Circle faucet](https://faucet.circle.com) and pick **Base Sepolia** as the network.
+For test USDC rather than ETH, use the [Circle faucet](https://faucet.circle.com) and pick **Base Sepolia** as the network. Each address can claim 20 USDC every 2 hours there. Test USDC does not cover gas, so you still need some test ETH.
 
 ## Vibenet faucet
 
