@@ -17,3 +17,5 @@ This section covers the components used by the Azul proof system. The legacy int
 - [TEE Prover](/specifications/tee-prover) — produces Nitro Enclave–backed proofs for the common, low-latency proposal path.
 - [ZK Prover](/specifications/zk-prover) — produces permissionless proofs that can be used for both proposing and disputing.
 - [Proof Contracts](/specifications/contracts) — verify submitted proof material, track game state, and release withdrawals and bonds according to each game's outcome.
+
+The full set of soundness rules that these components must keep together is on [Proof System Invariants](/specifications/proofs-invariants). The proposer, challenger and registrar send their L1 transactions through a shared transaction manager, whose rules are on [Transaction Manager Invariants](/specifications/tx-manager-invariants).

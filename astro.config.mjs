@@ -444,6 +444,8 @@ export default defineConfig({
 						{ label: 'Reth V2', slug: 'specifications/reth-v2' },
 						{ label: 'Transaction Event Journal', slug: 'specifications/transaction-events' },
 						{ label: 'Historical State Trie Invariants', slug: 'specifications/historical-state-trie' },
+						{ label: 'Proof System Invariants', slug: 'specifications/proofs-invariants' },
+						{ label: 'Transaction Manager Invariants', slug: 'specifications/tx-manager-invariants' },
 						{ label: 'Glossary', slug: 'specifications/glossary' },
 					],
 				},

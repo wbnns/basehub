@@ -286,7 +286,7 @@ For TEE proofs:
 proofType = 0
 ```
 
-The ECDSA `v` value must be normalized to `27` or `28` before submission. `initBond` is read from `DisputeGameFactory.initBonds(gameType)` at startup and is sent as the transaction value. The L1 transaction manager owns nonce management, fee bumping, signing, and resubmission.
+The ECDSA `v` value must be normalized to `27` or `28` before submission. `initBond` is read from `DisputeGameFactory.initBonds(gameType)` at startup and is sent as the transaction value. The L1 transaction manager owns nonce management, fee bumping, signing, and resubmission. Its guarantees are listed on [Transaction Manager Invariants](/specifications/tx-manager-invariants).
 
 ## Duplicate games
 

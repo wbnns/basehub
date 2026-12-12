@@ -1,0 +1,56 @@
+---
+title: Proof System Invariants
+description: The 25 security and soundness rules that Base's TEE and ZK proving stack, enclave registration, L1 verifiers and dispute flow must keep from end to end.
+sources:
+- base/base:docs/invariants/proofs.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Base's proof system spans many parts: the [TEE Prover](/specifications/tee-prover) and [ZK Prover](/specifications/zk-prover), signer registration through the [Registrar](/specifications/registrar), the onchain [verifier and registry contracts](/specifications/contracts), and the offchain [Proposer](/specifications/proposer) and [Challenger](/specifications/challenger). Upstream defines one normative list of properties that this whole stack must hold together. This page restates that list in five groups, in the same order and with the same numbers.
+
+Read each rule as a hard requirement. If any part of the stack breaks one, a wrong L2 state could become provable or a valid claim could lose. See the [Proof System Overview](/specifications/proofs-overview) for how the parts fit together.
+
+## Inputs and witness data
+
+1. **Witness inputs are checked against their commitments.** Any hash-addressed input that comes from outside and influences an accepted transition must hash to the commitment that requested it. If required data is absent, the transition becomes impossible to prove. It never takes a different derivation or execution path.
+2. **L1 blobs are checked against KZG commitments.** For every blob that derivation consumes, the blob must agree with the KZG commitment named by its blob reference in the L1 transaction.
+3. **Inputs come from the canonical history.** Past L1 inputs must lie on the history that ends at the proof's L1 head. Past L2 inputs must lie on the history that ends at the established L2 head. When a game is created, its proof's L1 head is checked against canonical L1 history. Any proof submitted to that game later must use the L1 head that the game recorded.
+4. **Data authenticates against its own block.** Transactions, receipts, state, storage and code from the past must check out against the block they belong to. A derived block commits to its executed transactions in order, plus their receipts and the state that results. Its output root covers three values: the block hash, the state root and the storage root of the L2 message passer.
+
+## State transitions and soundness
+
+5. **Proofs start where both sides agree.** A proof begins at the L2 block that its agreed starting output root identifies.
+6. **Proofs end at the claimed root.** A block-range proof is a success only when it reaches the claimed L2 height and the output root from execution equals the claimed output root.
+7. **Ranges leave no gaps.** A block-range proof starts at the block right after the agreed L2 block. It runs over consecutive blocks for one or more whole sampling intervals. At the end of each interval, including the last block, it commits the intermediate output root that execution produced.
+8. **Chain rules are fixed and trusted.** A proof refuses any chain it does not support. For a given Base chain, it derives and executes under that chain's trusted static L1 and rollup rules. Untrusted inputs cannot swap in other rules.
+9. **The upgrade schedule is committed.** A block-range proof binds the upgrade schedule up to at least its last block. A game accepts only its own schedule commitment, pinned at the game's ending block. Each proven block follows the rules that the committed schedule makes active for that block. A later pin, or activation data in the witness that is not committed, has no effect.
+10. **Transitions match consensus.** Each accepted transition gives exactly the result that Base derivation and execution require under that block's active rules. When the prover cannot show that result, it does not prove the transition.
+
+## Proof commitments, aggregation and verifiers
+
+11. **A statement binds every part of the transition.** A transition statement covers the L1 head, the start and end L2 heights and output roots, the intermediate output roots in order, the chain-config commitment and the upgrade-schedule commitment. A proof that goes to a game also binds the designated submitter and the identity of the proving program that the verifier accepts.
+12. **The game is the verifier authority.** For each claim or checkpoint, the game checks the proof against the statement it expects. It ties the designated submitter to the authenticated caller or the game creator, and it uses only a proving program it accepts. For an enclave proof, the game must also allow that submitter and check a signature from a signer registered for an image that it accepts.
+13. **Every range in an aggregate is verified.** A ZK aggregate holds at least one range, and it verifies a proof for each range against that range's public statement. All of these proofs use one range-program key. The aggregate binds that key, and the game must allow it.
+14. **Aggregated ranges join end to end.** Each range in an aggregate begins at the height and output root where the range before it stopped. All ranges share one chain-config commitment, one upgrade-schedule commitment and one sampling interval. The aggregate binds the start of the first range, the end of the last range and each sampled intermediate root, in order.
+15. **Range L1 heads stay on the aggregate's history.** Each range proof inside an aggregate uses the aggregate's L1 head or an ancestor of it.
+
+## Enclave attestation and registration
+
+16. **Signing keys never leave the enclave.** An attested enclave creates its proof-signing key inside the enclave boundary, and the key stays there. The enclave signs only proof statements that it has validated itself and that name its own measured image.
+17. **Attestations must be authentic.** To register a signer, the evidence must tie the proof-signing public key to a non-debug enclave measurement. That evidence must carry a certificate chain that was valid at the attested time and that ends at the hardware authority the protocol trusts.
+18. **Registration is fresh and tied to the key.** The registry derives the signer only from the attested public key. It accepts an attestation only when its timestamp is inside the registry's validity window.
+19. **Revocation needs authenticated evidence.** Registration refuses revoked credentials. It also stops when a required revocation status is unknown or cannot be authenticated. To revoke a credential, or to deregister a signer for that reason, there must be authenticated revocation evidence that points to that credential or signer.
+
+## Disputes and the anchor
+
+20. **Claims are checked independently.** The proposer checks the final and intermediate roots of a proposal against its own trusted canonical L2 view before it backs the proposal. Before the challenger disputes a checkpoint, it works out the expected root at that height from its trusted canonical L2 view. It does not rely on the disputed claim to do so.
+21. **The challenger does not give up early.** The challenger does not mark a game valid until the game's ending L2 block is finalized. Missing canonical data or a temporary validation failure never counts as proof of validity. A fraudulent challenge still gets nullified, even when the proposal under it is valid.
+22. **Dispute proofs target the right segment.** A dispute proof covers the game segment that ends at the targeted checkpoint. A ZK proof can challenge a proposal that has only a TEE proof by showing a different root at that checkpoint. To nullify a proposal proof, you need a proof of the same type that shows a different root. To nullify a ZK challenge, you need a ZK proof that shows the proposed root at the challenged checkpoint.
+23. **Nullifying a verifier is restricted.** Only a game that is registered and respected, and that is not blacklisted or retired, can nullify its verifier. It can do so only after it has conflicting proofs of that type. After that, no game accepts a new proof through the nullified verifier, and no earlier proof from it counts toward a pending resolution.
+24. **Games form a lineage.** A proposal builds on the registry's starting anchor, or on the ending height and root of a parent game that is eligible. A child claim cannot win unless its parent claim wins. A claim wins only when the dispute period has passed, enough distinct proof types still back it, and no challenge stands against it.
+25. **The anchor only moves forward, and only on final games.** A dispute game's output can move the trusted anchor only to a higher L2 height. This happens only when the claim has won, the game is final and the registry still accepts the game.
+
+<Aside>
+Rules 22 to 24 describe why a ZK proof acts as the backstop for the TEE path. A TEE-only proposal can lose to a ZK proof, but a ZK challenge can lose only to another ZK proof.
+</Aside>

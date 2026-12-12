@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-11T04:25:42Z
+Generated 2026-12-12T04:21:09Z
 
-### base/base @ 74a555e
+### base/base @ d560040
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
@@ -12,11 +12,13 @@ Generated 2026-12-11T04:25:42Z
 448a3c9d751beda473ea5179d1d0dd8e51a7dc91  docs/guides/UPGRADES.md
 5659e195394da34051f1333e1081d77867806109  docs/guides/SNAPSHOT_BENCHMARKS.md
 707c92a2ba2ad69597fc878f10a5b68eb68206b1  docs/transaction-events/tips-parity-checklist.md
+719ec14a03bf6299f6caaf4c5679f6d86dd7de7e  docs/invariants/proofs.md
 86de2c7490e956825fa954626191199bfdc7206e  docs/guides/DEVNET.md
 93199cf162e7da88e27984778450b30f7aaae9e1  docs/invariants/trie.md
 974aa5a440134c14f80f02fb7ee960ec35836351  docs/guides/RELEASE.md
 9cf11410b2e796dc695ccdc56352770c85268638  docs/guides/STANDALONE_PROVING.md
 ba23e3763582e19e7db025ed401e161076e1cc7b  docs/guides/P2P.md
+d602edf2f488283a016be2a97d6893dfbbdee369  docs/invariants/tx-manager.md
 efdb45533cda27b7ca42f30895fb508d94b8d17f  docs/transaction-events/README.md
 
 ### docs.base.org

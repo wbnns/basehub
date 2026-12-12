@@ -1,0 +1,41 @@
+---
+title: Transaction Manager Invariants
+description: The 16 safety, fee, nonce, confirmation and liveness rules for the L1 transaction manager that the proposer, challenger and registrar use to send transactions.
+sources:
+- base/base:docs/invariants/tx-manager.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The [Proposer](/specifications/proposer), [Challenger](/specifications/challenger) and [Registrar](/specifications/registrar) do not sign and send L1 transactions directly. They hand each send to an L1 transaction manager, which picks the nonce, signs, sets fees, bumps fees and waits for confirmation. Upstream defines what that component must guarantee.
+
+The rules below apply to one manager instance. That instance sends regular and blob transactions for one signing account on one L1 chain. They are grouped as upstream groups them, and the numbers match.
+
+## Chain binding, signing and transaction integrity
+
+1. **Signatures are tied to the chain.** Before the manager takes a send, it confirms that its L1 endpoint reports the configured chain ID. Each transaction it signs includes that chain ID.
+2. **The caller's transaction is not altered.** The configured sender signs every version. Each version keeps the caller's exact destination (or contract creation), value, calldata and blobs in order. A replacement can change only the fee fields and the gas limit. When a remote signer returns a signature, the manager first confirms that it covers the exact requested transaction and recovers to the configured sender.
+3. **Secrets stay out of logs and errors.** Signing keys, and URLs or headers that carry credentials, never show up in logs, debug output or returned errors.
+4. **Blob data matches what was signed.** The manager signs a blob transaction only when it has a recipient, at least one blob, no more than the supported maximum, and the versioned hashes of the caller's exact blobs in order. It publishes that transaction only with the matching blobs, commitments and valid proofs.
+5. **Gas limits are valid before signing.** Each signed version has a gas limit that is above zero and at least any floor the caller sets. If the manager estimates gas, the estimate must succeed before signing, and the signed limit must be at least the estimate.
+
+## Nonce and fee protection
+
+6. **A nonce belongs to one live send.** The manager never gives one nonce to two live sends, and it never lets nonces wrap around. After a send has a signed version, all retries and replacements keep that nonce. After a timeout, cancellation or abort, the manager does not give a nonce that could still land to some other send. To recover a stuck nonce, an explicit replacement or cancellation is necessary, or an explicit reset by an operator or process.
+7. **Nonces have no gaps, and L1 refreshes are safe.** A failure before publication must not leave a permanent gap that blocks higher nonces. If a send that holds a nonce fails or is canceled before it could have been published, the nonce goes back for reuse. The exception is a nonce that the current chain already consumed or that sits in the mempool. A resync from L1 never replaces newer state with an older read. It never reissues a nonce that a live send still holds or that the current chain already consumed.
+8. **Fee limits apply to every signed bid.** In each new signed transaction, the priority fee cap is at most the execution fee cap. Each operator fee ceiling that applies to the transaction type is enforced once its activation threshold is reached. An arithmetic overflow can never skip a fee limit. A ceiling that depends on the network fee is computed from the network reference before any inflation. Every ceiling is checked against the final bid, after floors, overrides and bumps.
+9. **Pending sends stay includable within the limits.** While an active send has a version that could be published and none is seen included, the manager keeps it eligible for inclusion within the fee limits. It does this with a valid fee replacement, or by sending the last possibly published version again unchanged. The unchanged resend applies when the current bid is still competitive, or when a replacement cannot be built or signed for reasons other than a revert (such as fee limits, signer errors or pricing errors). If building the replacement fails with an execution revert, this rule does not apply. Any new replacement raises each required fee field enough to replace the version before it.
+
+## Broadcast identity, confirmation and liveness
+
+10. **Uncertain publication counts as live.** A version counts as possibly published if a node accepts it, says it already has it, or could have received it without a clear answer. If the only reason for a retry is that doubt, the manager sends the same signed bytes again and does not raise the bid. Ending a send never proves that a possibly published transaction will not land.
+11. **Versions are tracked by their own signed hash.** Until a send is confirmed or ended, the manager tracks every possibly published version, older replaced ones included. It identifies each one by a hash it computes locally from the signed consensus bytes, without any blob sidecar. It never relies on a hash returned by RPC, and it never uses an older version's hash in place of a newer one.
+12. **Confirmation means canonical inclusion, not success.** The manager returns a receipt only when the receipt's transaction hash matches a tracked version and its block is canonical at the required depth. That depth is above zero, and the inclusion block counts as the first confirmation. When such a receipt shows up for an active send, the manager returns it with the execution status as it is, even a revert.
+13. **Resubmission pauses during inclusion and resumes after reorgs.** While any tracked version is on the canonical chain and waiting for depth, the manager starts no new fee bump and ignores low-nonce replies. One failed receipt query does not erase a seen inclusion. If a reorg removes the last inclusion, the manager resumes resubmission and receipt checks, and earlier low-nonce replies cannot abort the send.
+14. **Aborts need evidence that fits the state.** Before a send could have been published, a clear pre-publication failure stops further publication. An expired mempool deadline also stops it, when that deadline is turned on. After a send could have been published, an expired mempool deadline or a failed replacement does not end the send by itself. At that point, low-nonce replies can end tracking only under two conditions. First, no tracked version is seen included. Second, receipt checks for every tracked version have succeeded after the nonce was seen consumed, and they still show no inclusion.
+15. **Waits and deadlines are bounded.** Each request to L1 or to a remote signer has a finite timeout. When an overall send deadline is turned on, retries cannot push it out.
+16. **Shutdown is clean.** After a shutdown request, the manager refuses new sends without using a nonce. It ends active sends and their receipt monitoring. It does not wait for more confirmations or start new fee bumps.
+
+<Aside>
+Rules 10 to 14 mean a send that ends after a timeout is not proof that nothing landed on L1. Before an operator reuses that nonce, the operator must check the chain, or send an explicit replacement or cancellation (rule 6).
+</Aside>
