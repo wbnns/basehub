@@ -1,0 +1,41 @@
+---
+title: Engine and Sync Invariants
+description: The 10 rules for Base's consensus-execution boundary, covering forkchoice order, consolidation against L1, unsafe block signatures, safety, finality and L1 reorg recovery.
+sources:
+- base/base:docs/invariants/engine-sync.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A Base node has a consensus side and an execution side, and they talk over the Engine API. The consensus side decides which block is the unsafe, safe and finalized head. The execution side runs the blocks. Upstream lists the rules that keep those labels honest as blocks arrive from gossip, from L1 derivation and from trusted sources.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Forkchoice and payload validation
+
+1. **Heads stay in order on one chain.** In any forkchoice state, the known finalized, safe and unsafe heads sit on a single chain, oldest to newest in that order. Two or more of them can point at the same block.
+2. **Only an authorized forkchoice makes a tip.** A node can follow a sync target that is not validated yet, but it never treats or reports that target as confirmed by execution. A block becomes the canonical tip only when the node applies an authorized consensus forkchoice that picks it. Passing validation, being imported or sitting in a pending forkchoice request is not enough.
+3. **Invalid branches never become canonical.** If a block breaks the L2 validity rules for its parent and active fork, neither it nor any block after it can ever be canonical.
+
+## Consolidation and unsafe block authentication
+
+4. **Consolidation matches L1 derivation exactly.** For a block to become safe through L1 derivation, the execution-valid block must match the derived parent hash, the transaction bytes in order, and every payload field that the active chain rules require. When the derived inputs are invalid and the rules allow a replacement, only a replacement that keeps all required deposits in order, and passes the active derivation and execution rules, can become safe.
+5. **Gossiped blocks need the right signature.** A block from gossip becomes an unsafe candidate only when the chain's authorized unsafe-block signer signed it for this chain. The signature proves nothing about execution validity, safety or finality.
+
+## Safety, finality and L1 reorg recovery
+
+6. **Safety comes only from L1.** After genesis, a block becomes canonically safe only through derivation from canonical L1 under the chain rules. Gossip, local execution and local overrides of chain rules do not make a block safe. An unsafe payload never replaces or rolls back a safe block.
+7. **Finality comes only from L1.** After genesis, a safe L2 block is final only when every L1 block used to derive it is on the finalized L1 chain. A finalized L1 origin is not enough if derivation also used a later L1 block. Gossip, local execution and local rule overrides do not make a block final.
+8. **Labels from a trusted source have limits.** A node that follows a trusted source can copy a safe or finalized label only onto a block that execution validated, that sits on the node's own canonical chain, and that has the same hash. Copying a remote label is not local L1 derivation, and the node never reports it as such.
+9. **Finality never goes back.** After an L2 block is final, every later finalized head is that block or a descendant of it.
+10. **L1 reorg recovery is conservative.** Recovery from an L1 reorg keeps finalized L2 history. It can move the safe head down but never up. A block that was safe because of L1 data that the reorg removed stays safe only if the new canonical L1 chain still supports its derivation. A recovered unsafe chain never depends on an L1 origin that is known to be displaced.
+
+<Aside>
+Rules 5 to 7 are why a valid sequencer signature on a block tells you only that the block came from the sequencer. To know that a block is safe or final, read the `safe` or `finalized` tag, which comes from L1.
+</Aside>
+
+## Related
+
+- [Sequencing Invariants](/specifications/sequencing-invariants): how the sequencer produces unsafe heads.
+- [P2P Networking Invariants](/specifications/p2p-invariants): how gossiped blocks are checked before they reach the engine.
+- [Historical State Trie Invariants](/specifications/historical-state-trie): how past state stays correct across reorgs.

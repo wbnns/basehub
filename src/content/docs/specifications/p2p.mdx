@@ -9,6 +9,10 @@ import { Aside } from '@astrojs/starlight/components';
 
 Base nodes run two independent peer-to-peer networks — one for the consensus layer (CL) and one for the execution layer (EL) — and bridge them locally through the Engine API. This guide walks through both stacks, why they exist, and where the relevant code lives in [`base/base`](https://github.com/base/base).
 
+<Aside>
+For the rules these networks must keep (signature checks, peer admission limits and gossip isolation), see [P2P Networking Invariants](/specifications/p2p-invariants).
+</Aside>
+
 ## Why P2P matters
 
 A blockchain is a network of computers that must coordinate without a central server. Peer-to-peer networking provides that coordination. Each node connects to a handful of peers, and those peers connect to others, forming a mesh — a web of overlapping links where every node can reach every other node by some path. When a node sees a new block or transaction, it relays it to its neighbors, and within seconds the entire network has converged. This propagation pattern is gossip.

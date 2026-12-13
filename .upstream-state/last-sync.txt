@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-12T04:21:09Z
+Generated 2026-12-13T04:22:26Z
 
-### base/base @ d560040
+### base/base @ 708e981
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
@@ -13,16 +13,18 @@ Generated 2026-12-12T04:21:09Z
 5659e195394da34051f1333e1081d77867806109  docs/guides/SNAPSHOT_BENCHMARKS.md
 707c92a2ba2ad69597fc878f10a5b68eb68206b1  docs/transaction-events/tips-parity-checklist.md
 719ec14a03bf6299f6caaf4c5679f6d86dd7de7e  docs/invariants/proofs.md
+812efba79ca9586dfbddcda2afb183c7c6943e5f  docs/invariants/sequencing.md
 86de2c7490e956825fa954626191199bfdc7206e  docs/guides/DEVNET.md
 93199cf162e7da88e27984778450b30f7aaae9e1  docs/invariants/trie.md
 974aa5a440134c14f80f02fb7ee960ec35836351  docs/guides/RELEASE.md
 9cf11410b2e796dc695ccdc56352770c85268638  docs/guides/STANDALONE_PROVING.md
 ba23e3763582e19e7db025ed401e161076e1cc7b  docs/guides/P2P.md
+c56f7013f0f5f75e3866d936c19399c8c9aabe1d  docs/invariants/engine-sync.md
+d00a2a8f0c2c8f9aa91ec2da1688b998adfd81bd  docs/invariants/p2p.md
 d602edf2f488283a016be2a97d6893dfbbdee369  docs/invariants/tx-manager.md
 efdb45533cda27b7ca42f30895fb508d94b8d17f  docs/transaction-events/README.md
 
 ### docs.base.org
-
 9eea18e8a40ae6b67f721a86ab127ad96e373cbd  base-chain/api-reference/base-api/base_transactionStatus
 cd06885fffd5ba00171b621e025b2e3fbc03639f  base-chain/api-reference/debug-api/debug_traceBlockByHash
 2f50717f589144cd44b6dacbf611b5550000ff88  base-chain/api-reference/debug-api/debug_traceBlockByNumber

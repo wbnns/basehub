@@ -1,0 +1,45 @@
+---
+title: Sequencing Invariants
+description: The 15 safety, split-brain and isolation rules a Base rollup node keeps while it sequences L2 blocks in canonical, high-availability, shadow and isolated modes.
+sources:
+- base/base:docs/invariants/sequencing.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A sequencing node turns L1 data and user transactions into new L2 blocks. Base runs that role in several modes: a single canonical sequencer, a high-availability cluster behind a coordinator, and two private modes (shadow and isolated) that build blocks which must never reach the public chain. Upstream lists what must hold in every one of those modes.
+
+These rules do not cover standalone snapshot sequencing. They are grouped as upstream groups them, and the numbers match.
+
+## Chain extension and L1 origins
+
+1. **Block time comes from the schedule.** Each block's timestamp is the exact value the active chain schedule sets for its height, subsecond part included. A slow builder or a drifting local clock does not change it.
+2. **A proposal must build on the live unsafe head.** The sequencer can start committing a proposal, or take it locally, only when its parent is the exact unsafe head that execution reports right now. It can publish the proposal if that parent is still the head, or if that exact proposal already sits on the current unsafe chain. A different block at the same height does not count as the same parent.
+3. **L1 origins move forward one verified step at a time.** A block keeps its parent's L1 origin, or moves to the next L1 block once the sequencer's confirmation policy accepts it. The first block on a new origin applies that origin's required deposits and valid config updates, and does so exactly once on that branch. The sequencer never builds on a parent whose origin it cannot see or knows to be orphaned.
+4. **Origin choice near the drift limit.** A block's timestamp is never earlier than its L1 origin. Drift checks look only at the whole-second part of the timestamp. With subsecond blocks, a block that shares its parent's whole second keeps the parent's origin, even past the drift limit. In other cases, past the limit, the sequencer keeps the old origin only when the verified next origin is later than the block. If it cannot justify keeping or moving the origin, it waits.
+5. **Required transactions come first, and user transactions are sometimes barred.** A canonical block holds exactly the required deposits and system transactions, in protocol order, at the start of the block. Blocks built in recovery mode, past the drift limit of their origin, or at upgrades that forbid user inclusion carry no optional user transactions.
+
+## Canonical production authority
+
+6. **Only an authorized node starts or takes over production.** With high-availability coordination on, canonical sequencing starts only after leadership is confirmed. A failed leadership check is treated as a "no." An explicit takeover needs three things: execution sync is done, no catch-up gap or conflict is open, and the handoff head matches execution's unsafe head in one atomic check.
+7. **The coordinator accepts a block before anyone sees it.** A cluster sequencer publishes its own block as canonical, or takes it locally as unsafe, only after the coordinator accepts that exact block under the current production authority. While the answer is unclear, the sequencer can retry the same block. It cannot propose a conflicting block until the doubt clears.
+8. **Handoffs are clean.** Once a stop takes effect, the outgoing sequencer starts no new blocks. A stop reports success, with the resulting unsafe head, only when none of its in-flight work can still commit a block or move that head. If that is not certain, the stop can wait or fail. It never reports a false success.
+9. **Standbys follow, they do not propose.** A standby node can track and relay the canonical chain. It never creates canonical unsafe proposals of its own. An open conflict between authenticated blocks at a tracked height blocks takeover. A head that the node derived from L1 itself can replace old unsafe views, but a higher unsafe head by itself cannot.
+10. **Sequencing only ever makes an unsafe head.** Building, signing or getting coordinator approval for a block makes it, at most, the unsafe head. None of these steps makes it safe or final on L1.
+
+## Private sequencing isolation
+
+11. **Private blocks and fake funding stay private.** A shadow or isolated sequencer never sends private blocks to a cluster coordinator, signs them for canonical gossip, or puts them on the canonical network. Synthetic funding used in shadow mode stays inside private execution. It never enters a canonical payload or changes a canonical balance.
+12. **Canonical progress stops at the anchor.** While a shadow sequencer builds in private, canonical inputs can move safety and finality forward only on verified common ancestors, up to the cycle's anchor. They do not alter the private branch unless the node reconciles it or drops the cycle.
+13. **Shadow cycles are short and start from canonical blocks.** Each shadow cycle starts from a canonical L2 block that the node established independently. It builds no more private blocks than its configured cap. A reset alone, or a canonical L1 origin alone, never makes a private block canonical. The cycle ends before more private blocks are built if the anchor moves, an unexpected reset occurs, or execution leaves the expected private branch.
+14. **Shadow reconciliation needs authenticated proof.** Reconciliation can move the canonical anchor only to the exact head of an unbroken canonical chain from the old anchor, and execution must have validated that head. Authenticated canonical descendants can vouch for the hash-linked blocks before them. After any available safe-chain evidence is applied, the target must still be execution's unsafe head. A gap, an open conflict or missing execution validation blocks reconciliation.
+15. **An isolated takeover is one-way.** An isolated sequencer starts private production only after execution sync is done. Its unsafe head must also match, by height and hash, the highest valid authenticated canonical block it saw during catch-up. A known open conflict blocks the takeover. For the rest of the run, no canonical L2 input (queued or new) can change its private forkchoice.
+
+<Aside>
+Rules 7 to 9 are the split-brain defenses. Two sequencers can never both publish canonical blocks at the same time, because each block needs coordinator acceptance and a standby never proposes. Rules 11 to 15 keep shadow and isolated test runs from leaking into the public chain.
+</Aside>
+
+## Related
+
+- [Engine and Sync Invariants](/specifications/engine-sync-invariants): how unsafe heads from the sequencer later become safe and final.
+- [P2P Networking Invariants](/specifications/p2p-invariants): how sequenced blocks are signed and gossiped.

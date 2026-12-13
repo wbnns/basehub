@@ -1,0 +1,49 @@
+---
+title: P2P Networking Invariants
+description: The 18 authentication, DoS-resistance, admission, fault-isolation and network-isolation rules for Base block gossip, peer discovery, block publishing and execution peering.
+sources:
+- base/base:docs/invariants/p2p.md
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The [P2P Networking Stack](/specifications/p2p) page explains how Base nodes find peers and gossip blocks. This page lists the rules those networks must keep. They cover consensus block gossip, peer discovery, block publishing and execution-layer peering.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Authority and validity of unsafe blocks
+
+1. **Check the block's signature, not the peer.** A node accepts, relays or delivers a gossiped block only after it confirms that the authorized signer signed the protocol domain, the local L2 chain ID and the full payload for that version. Block gossip has no author stamp at the network layer. Message metadata, and a peer's identity, trust level or reputation, never replace the signature check.
+2. **The signer comes from L1.** The authorized signer is read from canonical L1 system config. Before L1 state is available, explicitly trusted bootstrap config can supply it. An unset or zero address authorizes nothing. Missed L1 blocks and L1 reorgs never permanently hide a signer rotation or keep a replaced signer active.
+3. **Validate before relaying.** A node relays or delivers a gossiped block only after it passes gossip validation. That covers canonical transaction decoding, the gossip payload and fork-schedule rules that apply, and a match between the claimed block hash and the header rebuilt from the payload and its required commitments. Passing makes the block an unsafe candidate only. It says nothing about execution validity and does not move the safe or finalized head. Conflicting canonical data derived from L1 wins.
+4. **Freshness uses the receiver's clock.** A live gossiped block must fall inside the allowed past and future window of the receiving node's own clock. These limits apply to live gossip only. They never block historical sync.
+5. **Use the chain's own block topics.** A node publishes only on the local-chain topic that the block timestamp selects, and only while that topic is not retired. It accepts inbound gossip only on a local-chain topic that is not retired, and only when the payload meets that topic's rules. Turning the local clock back cannot bring a retired subscription back to life.
+6. **Stop live replays and cap competing blocks.** Different compression cannot get around message deduplication. An invalid or wrong-topic message cannot hide a valid one. Inside the live acceptance window, a copy of a block already accepted does not set off new propagation or local delivery. Only distinct gossip-valid blocks count toward the per-height limit. Known duplicates are dropped without penalty, even when that limit is full.
+
+## Peer admission and resource protection
+
+7. **Cap the work spent on unauthenticated gossip.** While decoding untrusted messages, the node enforces hard caps on input size, decompressed size and collection growth. It checks the block signature before it decodes single transactions or recomputes block commitments.
+8. **Cap connections and stored peer records.** The node limits pending dials, active connections and stored state about untrusted peers, and it frees capacity when dials stall. Updating a peer's stored discovery record never uses an extra slot for that peer and never pushes other peers out.
+9. **Pick discovered peers for the local consensus chain.** A discovery record qualifies for consensus peer selection only when its signature is valid and its network identifier names the local L2 chain and a supported version. The same check applies to candidates from bootnodes, local storage and other peers.
+10. **Peer sessions are encrypted and authenticated both ways.** Consensus gossip runs only over encrypted, mutually authenticated connections. When the node dials a specific peer from discovery or static config, the authenticated remote identity must be the peer it meant to reach.
+11. **Confirm a peer is reachable where it claims to be.** A signed discovery record, or a packet from one address, does not prove the peer is reachable at another address. The node does not treat a peer's advertised discovery address as verified, for routing-table entry or peer referrals, until reachability there is shown. When a peer's advertised discovery address differs from where its packets come from, the node does not send a verification probe to a different IP on that claim alone.
+12. **Operator blocklists beat peer protections.** Blocklists by peer ID, IP and subnet reject matching connections in both directions, checked against the real resolved remote address. If an inbound address cannot be verified, the connection is refused. Operator blocks override protected-peer exemptions. Otherwise, identity-pinned protected peers stay exempt from public-mesh eviction and automatic score bans, but they still must authenticate.
+13. **Penalties rest on local evidence.** Automatic scores and bans use only behavior the node observed itself or connection addresses it verified. They never use a peer's self-reported addresses, or metadata about some other identity or address. Traffic on retired topics is ignored without penalty. A ban blocks its target identity or verified address for its full length.
+14. **Admit only compatible execution peers.** An execution peer is admitted only when it matches the local network and genesis and presents a fork ID compatible with the local chain. Advertised fork IDs and fork admission rules come from the node's active chain config, head and upgrade schedule.
+15. **Consensus and execution admission are separate.** The consensus and execution networks each make their own admission decisions. Being admitted on one grants no access, trust or protocol authority on the other.
+16. **Pending transactions stay off public execution peering.** Turning on execution peering for block sync never announces pending transactions to public execution peers or serves them from the transaction pool.
+
+## Publication and fault isolation
+
+17. **Only the authorized sequencer starts block gossip.** A node originates a block on public consensus gossip only when the authorized sequencer sealed it for public release and it carries the authorized unsafe-block signer's signature. A relayed block, an admin submission or a block sealed for private use is never signed or originated as public gossip.
+18. **Inbound gossip does not depend on local publishing or discovery.** If local block signing, local publishing or peer discovery fails or slows down, the node still validates, delivers and relays inbound blocks over healthy connections it already has.
+
+<Aside>
+Rule 16 matters for operators who turn on execution peering to sync blocks faster. It does not expose your node's pending transactions to the public network.
+</Aside>
+
+## Related
+
+- [P2P Networking Stack](/specifications/p2p): how discovery and gossip work.
+- [Sequencing Invariants](/specifications/sequencing-invariants): which blocks the sequencer may publish (rule 17 here, rule 11 there).
+- [Engine and Sync Invariants](/specifications/engine-sync-invariants): what happens to an unsafe candidate after gossip.
