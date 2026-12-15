@@ -1,0 +1,46 @@
+---
+title: RPC Invariants
+description: The 21 rules for what Base's execution and consensus JSON-RPC interfaces may authorize, report and accept — access control, state evidence, simulation, transaction submission and resource isolation.
+sources:
+- base/base:docs/invariants/rpc.md
+---
+
+This page lists the rules for the JSON-RPC interfaces of Base's execution and consensus clients. They decide who may call what, what a node may report, how simulations behave, how submitted transactions are handled, and how RPC load is kept away from block production. For the methods themselves, see the [RPC overview](/api-reference/rpc-overview).
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Access control and forwarding
+
+1. **Engine API control needs authentication.** Only an authorized consensus driver may use the Engine API to update forkchoice, import payloads, or start and fetch block builds. Network access needs authentication, and every interface applies the same protocol validation.
+2. **Operator power depends on the node's role and mode.** Changing node policy, or controlling sequencing, peering, the transaction pool or block building, is reserved for trusted operators. Even an operator cannot turn on sequencing on a validator or inject an external payload into an isolated sequencer. Where injection is allowed, the payload still goes through protocol validation, and injecting it does not make it safe or final.
+3. **Upgrade-schedule calls keep protocol authority.** A query about upgrade readiness must not change activation rules. An authorized operator may ask the node to refresh the dynamic upgrade schedule from the configured authority, but no caller may hand the node a schedule to apply.
+4. **Forwarding keeps the caller's limits.** A forwarding or fallback path must not hide a method the node serves locally or skip its checks. Every forwarded call, including each entry in a batch, stays within what the caller is allowed on that listener.
+5. **Trusted ingress stays internal.** A path that takes sender identity, resource measurements or condition authorization on trust, for admission or block building, is open only to trusted internal callers. Public callers cannot reach it.
+6. **Credentials go only where they belong.** An upstream credential is sent only to destinations allowed to receive it.
+7. **Public errors stay meaningful.** Application failures keep their meaning and any safe data. A real rejection is kept distinct from an unavailable upstream, without exposing credentials, private endpoints, raw transport responses or internal diagnostics.
+
+## State commitments and execution evidence
+
+8. **Output roots describe one block.** In an output-root response, the block reference, block hash, state root and withdrawal storage root must all describe the same resolved L2 block, even across a reorg. The root reported must equal the protocol commitment to those fields under that block's rules.
+9. **Sync status is honest.** A node reports only the head confirmations and sync progress it can establish. It does not swap in a less-confirmed head for an unknown one, and being alive does not mean being synced. When it reports a derivation cursor, the safe L2 head it reports must cover the L2 blocks derived from L1 blocks before that cursor.
+10. **Safety history is indexed by L1.** A historical safety lookup returns the latest safe-head mapping set at or before the requested L1 height on the relevant branch, with the L1 block that set it. If that history cannot be established, the node says it is unavailable. It does not return the live head or a record a reset has invalidated.
+11. **Proofs and witnesses are tied to a branch.** Account and storage proofs must verify against the resolved block's state root and honor any canonicality the caller asked for. An execution witness must let the requested block or payload be replayed from its exact parent state. If valid evidence for that branch is not available, the call fails rather than using another branch.
+12. **Block data is attributed correctly.** Transactions, receipts, logs and timestamps given for a block must come from that block and its execution rules. Pending or simulated data is never shown as committed, data from different blocks is never mixed, and missing execution metadata is never made up.
+
+## Simulation and estimation
+
+13. **Simulations use the right rules.** Reads, simulations and admission checks use the fork rules and protocol time of the context they target, and respect the chosen simulation mode with the overrides it supports. If a request asks for Base-specific transaction semantics, the node honors them or rejects the request. It never quietly treats it as an ordinary transaction. If the call reverts or halts under the requested semantics, the gas estimate has failed.
+14. **Simulation stays inside the request.** Calls, estimates, metering and witness replay start from a consistent state and respect gas ceilings. Effects may carry forward inside one request but must not change canonical state, the transaction pool, forkchoice or live builds. A successful simulation does not mean the transaction will be admitted or included.
+
+## Transaction submission
+
+15. **Signed bytes stay as signed.** Public raw submission admits only canonically encoded transactions that users may submit, with the required authorization. A relay forwards the signed bytes unchanged. Any transaction hash reported for the submission is the hash of those bytes.
+16. **Submission status is authoritative.** A node reports acceptance only when the node that admits the transaction accepts it. A relay's local pool cannot override that answer either way. Inclusion is reported only on canonical evidence, and a confirmation timeout is not proof that the transaction was rejected or cancelled.
+17. **Only the payer approves sponsorship.** For this chain, a public sponsorship relay can pass along an unsigned request for a quote. To ask for sponsorship, it forwards the sender-authorized transaction for this chain unchanged, with no payer authorization yet. Only the payer can approve it. The relay must not give callers signing power of their own or access to private sponsorship accounts.
+18. **Private conditional submissions stay together and private.** The signed transaction, its conditions and any condition authorization travel together on the private submission path. Unsupported conditions are rejected, and the authorization policy is enforced. The transaction is not gossiped publicly, and that path includes it only if its conditions hold. The conditions do not decide consensus validity.
+
+## Resource isolation
+
+19. **Requests cannot amplify work.** Input size and decoding memory are capped. Excessive counts and predictable expansion are rejected before the work they would cause starts. Output is capped as it is produced, including the total size of batch results.
+20. **Limits are global, not per connection.** Opening more connections or changing transport does not get around the node's total limits on expensive RPC work. Work that keeps running after a caller disconnects still counts against those limits until it stops.
+21. **Chain progress keeps its capacity.** Public RPC work can use only a bounded share of the resources block production and derivation need. Local handlers must not take over shared execution capacity. Waits and retries on external reads or forwarded calls are bounded, so a stalled dependency cannot starve the chain.

@@ -1,0 +1,54 @@
+---
+title: Execution Invariants
+description: The 29 rules for which L2 blocks Base accepts, how gas, data availability, fees and ETH supply are accounted, and how deposits, ordinary transactions and native Base transactions execute.
+sources:
+- base/base:docs/invariants/execution.md
+---
+
+This page lists the execution rules every Base node must keep. They decide whether a block is valid, how gas and ETH are counted, and how each kind of transaction runs: deposits, ordinary signed transactions and native [Base Transactions](/specifications/base-transactions).
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Block validity
+
+1. **Parent link.** Every non-genesis block names its direct parent by hash, and its height is exactly one more than the parent's.
+2. **Block time follows the schedule.** Protocol time goes up strictly from parent to child. Two blocks can share a whole-second header timestamp only when both use subsecond scheduling. In every non-genesis subsecond block, the height sets both the header timestamp and the millisecond part, and that value is applied before any user deposit or sequenced transaction runs.
+3. **State root.** A non-genesis block's state root must equal the state you get by starting from the parent, applying every required block transition, and running the transactions in block order.
+4. **Block hash.** A block's hash is always computed from its canonical header. A hash supplied by a caller cannot replace it.
+5. **Transaction encoding.** Every included transaction must use a type that is active for that block, and its raw bytes must be exactly the canonical encoding of the decoded transaction.
+6. **Transaction and receipt roots.** The header commits to the transactions in block order and to their receipts in that block's consensus encoding. Its logs bloom must equal the combined bloom of those receipts.
+7. **Message-passer storage root.** When this commitment is active, the header's withdrawals root must equal the storage root of the L2-to-L1 message passer in the state the block commits to.
+8. **What makes a block invalid.** A consensus violation invalidates the whole block. A transaction inside it can fail during execution without making the block invalid. Local pool policy can never invalidate a block, and missing local state is not proof that a block is invalid or that a call failed.
+9. **All execution paths agree.** With the same chain history, block and active rules, every consensus execution path must agree on whether the block is valid. For a valid block, they must also agree on the resulting state and receipts. A path that cannot run the active rules must not return some other result in their place.
+
+## Gas, data availability and fees
+
+10. **Gas limits.** Block gas used never goes over the block gas limit. Each transaction that reserves gas must fit its gas limit, plus any payer-authentication gas charged on its own, into the block gas still left. The gas limit of an included non-deposit transaction has to pay for its intrinsic gas, and the whole reservation has to stay under any per-transaction cap in force. Deposits are exempt from that cap.
+11. **Data-availability footprint.** When footprint accounting is active, the transaction footprints added together must not go over the block gas limit. This budget is separate from execution gas, and deposits use no footprint.
+12. **Block totals.** Header gas used must equal the cumulative gas used in the last receipt, or zero when there are no receipts. When footprint accounting is active, the header must also record the total footprint of the included transactions.
+13. **Base fee.** The child's base fee is the one the active fee rules set from the validated parent header. The producer and the child's transactions cannot choose it.
+14. **Gas price.** An included non-deposit transaction pays the effective gas price set for its type, which is at least the block base fee. The effective price must not go over the signed price cap. Where a priority fee cap applies, it must not go over the price cap, and the tip per gas must not go over the priority fee cap.
+15. **Fees are reserved up front.** Before an included non-deposit transaction runs any user code, the payer must be able to cover the full gas reservation at the signed price cap. The prepayments for execution, L1 data and any operator fee are locked and cannot be spent during execution. Deposits pay no transaction fees on L2.
+16. **ETH supply is conserved.** Starting from the genesis allocation, running any block or transaction changes the total ETH held by L2 accounts only through deposit mints and the burns that the EVM's self-destruct rules allow.
+17. **Fee settlement.** For each included non-deposit transaction, every designated recipient gets its set share of the execution, L1 data and operator fees. Those credits add up to what the payer was charged after refunds.
+18. **Gas-limit billing.** When [gas-limit billing](/specifications/gas-limit-billing) is active, an included non-deposit transaction pays for its full gas reservation and adds that full amount to receipt and block gas. Unused gas and execution refunds do not lower it, whether the transaction succeeds, reverts or halts.
+
+## Deposits
+
+19. **Only the protocol creates deposits.** Deposits enter a block only through consensus payload attributes that the protocol sets. User submission, P2P transaction gossip and the transaction pool cannot provide a deposit.
+20. **A failed deposit does not break the block.** If an included deposit fails at the transaction level, it settles as a failed deposit and the block stays valid. Its call or contract creation leaves no state changes or logs, but the sender keeps the deposit mint and the nonce update.
+
+## Ordinary signed transactions
+
+21. **Sender authorization and replay.** An ordinary signed transaction must use its recovered sender's current nonce and, when it is bound to a chain, the chain ID of the chain running it. The sender pays its fees and its top-level value. Inclusion uses up the nonce and charges fees even when the top-level call or contract creation fails. On failure, that execution's state changes and value transfer are rolled back.
+
+## Native Base transactions
+
+22. **Separate signing domains.** Sender signatures, payer signatures and nonce-free replay identifiers each use their own domain. Every required signature binds the transaction body and its chain ID, and that ID must match the chain running it.
+23. **Sender and payer checks.** The sender of a native transaction is authenticated by the canonical signature rules. Self-pay mode forbids a payer signature. Sponsored mode needs a canonical payer signature bound to the resolved sender, even when the two accounts are the same. The signer must be the named payer or, in open sponsorship, becomes the payer that is charged.
+24. **Who calls and who pays.** Every top-level call uses the authenticated sender as caller and transaction origin, and takes its value from the sender. The authenticated payer pays for execution, L1 data and any operator fee. Sponsoring a transaction gives the payer's authority to no one.
+25. **Validity windows.** Inclusion is judged by consensus block time, with signed time bounds converted to milliseconds. A lower bound, when set, is inclusive. A sequenced transaction is still eligible at its upper bound. A nonce-free transaction needs an expiry strictly after the block time and no further away than the allowed horizon.
+26. **Sequenced replay protection.** A sequenced transaction must use the next unused sequence on the channel the sender chose. Inclusion uses up that sequence before any calls run, even when a call fails later. A channel that is used up cannot take another transaction.
+27. **Nonce-free replay protection.** On one chain history, a nonce-free intent can be included at most once before it expires. Its identity binds the chain, the resolved sender, the signed time bounds, account changes, calls, metadata and payer choice. Changing only the signatures, gas limit or fee caps does not make a new intent. Accepting one intent must not shorten the replay protection of others.
+28. **Code delegation is bound to the sender.** A delegation change can set or clear only the authenticated sender's own delegation. It must use up that sender's protocol nonce and must not overwrite ordinary contract code.
+29. **Phases and receipts.** Phases, and the calls listed in each, run in signed order. If a listed call fails or does not have enough gas to start, its whole phase rolls back and later phases do not run. Phases already committed, delegation changes, replay protection and fee settlement all stay. The receipt shows success only when every phase commits. It records how many phases committed and keeps the logs of those phases in order, with none from discarded phases.

@@ -132,7 +132,7 @@ When your backend holds the signing key (an MPC wallet, a custodian, or a server
 
 ## Morpho Borrow (coming soon)
 
-`POST /earn/v1/borrow/morpho/transact` will build a batch that borrows a Morpho Blue market's loan asset against collateral the user already posted, or adds collateral and borrows in the same batch. To add collateral, send both collateral fields, including `collateralMarketAssetId`. To borrow against existing collateral, omit both. `productId`, `debtMarketAssetId`, and `collateralMarketAssetId` are API identifiers that you get for each supported market. They are not token addresses or onchain market IDs, and a lend `vaultId` will not work here. Earn deposits do not count as collateral.
+`POST /earn/v1/borrow/morpho/transact` will build a batch that borrows a Morpho Blue market's loan asset against collateral the user already posted, or adds collateral and borrows in the same batch. To add collateral, send both collateral fields, including `collateralMarketAssetId`. To borrow against existing collateral, omit both. `productId`, `debtMarketAssetId`, and `collateralMarketAssetId` are API identifiers that you get for each supported market. They are not token addresses or onchain market IDs, and a lend `vaultId` will not work here. Earn deposits do not count as collateral. Send every amount as a positive whole-number string in the token's atomic units, never as a decimal. `netAmount` must be at least 400 atomic units, and `netAmount` plus the fee must still fit in a `uint256`.
 
 Every borrow pays a fixed origination fee of 25 bps. The fee is computed on the net proceeds, rounded down, and added to the debt rather than taken out of what the user receives. Interest then accrues on the gross amount:
 

@@ -1,0 +1,39 @@
+---
+title: Transaction Pool Invariants
+description: The 14 rules for which transactions the Base pool admits, how it handles replay slots, bids, capacity and fee-payer limits, how it tracks canonical state and expiry, and how it keeps private and conditional submissions isolated.
+sources:
+- base/base:docs/invariants/txpool.md
+---
+
+This page lists the rules the Base transaction pool must keep. They cover which transactions get in, how the pool tracks replay slots and bids, how it limits capacity and fee exposure, how it reacts to canonical chain changes, and how it passes transactions on without leaking private or conditional ones.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Admission authority
+
+1. **Use the verified sender and payer.** Admission and accounting use the verified sender and the authorized fee payer. The pool may rely on another service's verification only if untrusted callers cannot pretend to be that service. The receiving pool still applies the protocol rules, state checks and limits that fit the submission.
+2. **Conditions must be signed by the sender.** When signature checks are on, each supplied signature is verified locally or by a trusted service that already verified it. The sender's signature has to cover the chain, the signed transaction and each field of each condition sent with it. When signatures are required, unsigned conditions are rejected.
+3. **Protocol and admission limits.** The pool admits only supported user transactions, never deposits or blob transactions. It enforces the active chain, format, delegation, replay and signed validity-window rules, whatever the conditions or nonce channel. A future sequence may wait in the pool, but a replay slot already used can never be reused. Gas limits apply to all gas reserved against the block, any active data-availability limit is enforced, and the fee limits for the submission source apply.
+4. **The payer must be able to pay.** At admission, the authorized payer must cover the maximum gas charge, including payer-authentication gas metered on its own, plus any rollup data and operator fees checked at admission-time prices. Where pending transactions draw on a sender's balance one after another, the checked fees of earlier ones count too.
+
+## Replay safety and selection
+
+5. **One transaction per replay slot.** At most one pooled transaction can hold a sender's sequence in a nonce channel, or a given nonce-free replay ID. Changing or dropping off-chain conditions does not create another slot. Sending the same signed transaction again does not double its slot or its charges. A different transaction can replace the one in the slot only with the required fee bump. A replacement that involves a native Base transaction must meet the configured bump on both the max fee and the priority fee, even when both carry off-chain conditions. Replacing one non-Base conditional transaction with another needs only a strictly higher max fee.
+6. **Sequence order inside a channel.** A sender's sequenced transactions are offered in order within each channel. A missing or deferred earlier transaction holds back the later ones in that channel only, not in other channels. Using up the earlier one clears only that dependency. Nonce-free transactions have nothing before them. The executable state of each lane must stay in line with what the pool holds, through replacements, failed replacements and evictions.
+7. **Bids must be payable.** When ranking by bid, the pool compares eligible bids without overflow and without flipping their order. If the fee cap is under the target base fee, the transaction has no bid that can execute. A producer transfer the sender cannot fully fund earns no bid credit. A separate fee payer cannot back that transfer, and the same sender funds cannot back several transfers counted together. A later transaction's bid is not treated as available on its own while it still waits on an earlier one.
+
+## Capacity and fee exposure
+
+8. **Pool capacity is bounded.** Each retained transaction and its attached data count against the relevant capacity limits. An account cannot get more capacity by opening more nonce channels. When capacity is tight, conditional transactions must not push out unrelated ordinary ones. After an insert, removal or rollback, the capacity charges must match what the pool actually holds.
+9. **Off-chain conditions are bounded.** The work to evaluate any one conditional submission is capped, even when it comes from a trusted service. A public conditional submission must name a finite last eligible block. Once a canonical head exists, that height must fall inside the admission window that starts at the next block that can be built.
+10. **Fee-payer limits.** Each transaction subject to a payer limit counts once against its authorized payer. A new admission, or a replacement that changes the payer, must fit the new payer's count limit. Where a total fee budget applies, it must also reserve its maximum fees from what is left. A fee bump with the same payer reuses the existing count slot, but the payer must still cover it on its own. Removal, replacement and rollback must leave counts and reservations in line with the transactions the pool holds.
+
+## Canonical state and expiry
+
+11. **Canonical state decides eligibility.** When a canonical change breaks a balance, fee, sender-code, sequence or replay assumption that a transaction's admission relied on, the pool rechecks or evicts it. A validation running at the same time as that change must not overwrite newer accounting or leave a used replay slot open. Mining an earlier transaction does not on its own invalidate a later one that is still valid. After a gap in canonical state updates, affected transactions are revalidated or dropped before the pool relies on their old validation.
+12. **Expiry follows the chain, not the clock.** Expiry uses protocol block time and height, not the node's own clock. A sequenced transaction with a signed end time is still inside its window at that exact instant. A nonce-free transaction must run before its end time. Eligibility is checked against the block being built. Time-expired transactions are evicted as canonical time moves on, and a conditional transaction is evicted once its last eligible block is committed.
+
+## Propagation and downstream isolation
+
+13. **Propagation keeps submission limits.** A private submission is never announced or served to a public peer, not even by hash. It is shown or passed on only to trusted destinations that keep it private. A conditional submission is passed on or served only with all its conditions and any sender signature attached, and only to destinations that keep them.
+14. **Downstream consumers are isolated.** Queued and in-flight outbound work is capped separately for each downstream consumer. A slow or unreachable consumer cannot block pool admission or delivery to healthy consumers.

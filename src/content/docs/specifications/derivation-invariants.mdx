@@ -1,0 +1,46 @@
+---
+title: Derivation Invariants
+description: The 24 safety, soundness and liveness rules for how Base derives L2 blocks from L1 — batch authentication, channel assembly, batch validity, sequencing windows and deposit derivation.
+sources:
+- base/base:docs/invariants/derivation.md
+---
+
+Derivation is how a Base node rebuilds the L2 chain from data posted to L1. This page lists the rules that keep the result correct and live. They cover how the node walks L1, which batch data it trusts, how it assembles channels, which batches are valid, and how deposits enter blocks.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## L1 traversal, resets and batch source authentication
+
+1. **Follow canonical L1 with no gaps.** Derivation walks the canonical L1 chain block by block through parent links. After an L1 reorg, a pipeline reset or a node restart, the result must equal what derivation from canonical L1 history alone would give.
+2. **Resets make progress.** On an available canonical L1 history that has not changed, a reset must reach a consistent starting state and then move forward. It must not loop back to the same reset target, including near genesis and in the first epochs after it.
+3. **Read batches only from the authorized batcher.** Derivation takes batch data only from supported L1 transactions sent to the batch inbox, where signer recovery works and the signer is the active batcher. The active batcher reflects any valid system-config updates in that L1 block. For each accepted transaction, derivation reads the payload source that applies to its type at that block: calldata before blobs were active, and after that, blobs for EIP-4844 transactions and calldata for other supported types.
+4. **System-config updates follow L1 order.** Updates apply in receipt and log order, and only from valid events that the configured L1 system-config contract emitted in successful receipts. An invalid event changes nothing and does not stop later valid events.
+5. **Blobs are read in order and checked.** Blobs are read in L1 transaction order, and in versioned-hash order inside each transaction, interleaved with calldata submissions by transaction order. Each blob must match its versioned hash and decode under the active blob encoding. A blob that is authentic but fails to decode adds no data. A blob that is missing or fails authentication is never skipped or treated as empty.
+
+## Channel assembly and resource bounds
+
+6. **Channels need every frame.** A batcher payload (transaction calldata or a decoded blob) with an unsupported framing version, or with any malformed frame, adds no frames at all. A channel contributes data only after the ordering rules accept a closing frame and one frame at every lower index down to zero, joined in index order.
+7. **Channel timeout.** At L1 height H, a channel may take a frame or release its data only if H is not past its opening height plus the timeout active at H. Once a channel is released in time, the timeout no longer applies to its batches.
+8. **Size limits are deterministic.** Buffered size counts each frame's payload plus a fixed overhead per frame. With multi-channel buffering, if the total goes over the active bank limit after a frame arrives, the oldest channels are dropped first (FIFO) until the total fits. With single-channel assembly, a channel that goes over the per-channel limit is dropped. Dropped frames are never kept to finish that channel later.
+9. **Decompression is capped.** A channel is decompressed as one stream under an active compression format. Unsupported or inactive formats give no batches. Output stops at the active per-channel byte limit. Hitting that limit, or a decompression error after some output, truncates the stream instead of rejecting the whole channel. Batches are then RLP-decoded one after another from the decompressed bytes. At the first batch that cannot be decoded or is cut short, the rest of the channel is dropped, but the complete batches before it stand.
+
+## Batch validity and sequencing rules
+
+10. **Blocks follow the schedule.** Each derived block extends its chosen parent at the next height and at the timestamp set for that height. A stale batch cannot move the chain forward. A future batch may wait only where the ordering rules allow it.
+11. **Batches bind to their parent.** A batch can extend the safe chain only when its declared parent matches the safe L2 block just before the batch's first block.
+12. **L1 origins move forward one step at a time.** A derived block keeps its parent's exact L1 origin or moves to that origin's direct canonical child. Subsecond blocks inside the same whole second must keep their parent's L1 origin.
+13. **No block is older than its origin.** A derived L2 block's timestamp is never earlier than the timestamp of its L1 origin.
+14. **Sequencer drift.** A block that is later than its L1 origin's timestamp plus the drift limit active at that origin must hold no sequencer transactions. Past that limit, the block may keep its parent's origin only if the next canonical origin is still too new, or if the same-second origin rule forbids the change.
+15. **Sequencing window.** A batch is invalid if it was included on L1 after its starting epoch height plus the configured sequencing window. Inclusion exactly at that boundary height is allowed.
+16. **Selection does not depend on arrival order.** For the same parent, canonical L1 inputs and active rules, derivation picks the same next block no matter what order data arrived in locally. Competing batches follow the priority set by the frame, channel and batch ordering rules. Where those rules keep a candidate undecided, later candidates cannot jump ahead of it. Under strict ordering, an invalid batch rules out the unread rest of its channel. A batch ignored only because it is stale does not.
+17. **Liveness without the sequencer.** Only after an epoch's sequencing window closes, and all canonical L1 data up to that height gives no valid batch for the next block, may derivation create a block with no sequencer transactions in place of the missing batch. Once the next canonical L1 origin is also available, derivation must create these blocks as needed to cover every canonical L1 epoch, while still keeping the origin time floor and the same-second origin rule.
+18. **Batch formats have active periods.** A batch format may contribute only while the protocol allows it. Each activation or retirement boundary is checked against the L1 origin or L2 block that its rule names. Buffering or reading a batch before a boundary never exempts its blocks from that boundary.
+19. **What a sequencer batch may not contain.** A sequencer batch must not inject a deposit, include an empty transaction entry, use a transaction type before it activates, or add sequencer transactions to a block that must have none.
+
+## Deposit derivation and payload construction
+
+20. **User deposits arrive intact.** The first block of an L1 epoch holds exactly the user deposits from matching events of the configured deposit contract in that origin's successful receipts. Event order is kept, and so are each deposit's sender, destination or creation mode, mint, value, gas limit and calldata. A matching event that cannot be decoded stops derivation of the block. Later blocks in the epoch do not repeat the deposits.
+21. **Each deposit has a unique source.** A deposit's source hash comes from its protocol-defined source, in a domain specific to its kind. A user deposit is identified by the L1 block hash and its log index across the whole block, not by where it sits among the deposits.
+22. **The transaction list is fixed.** Every derived non-genesis block opens with the L1-information deposit for its chosen origin. Its sequence number is zero when the origin changes and otherwise one more than the parent's. The other required deposits follow in protocol order, then exactly the selected sequencer transactions in their original order (unless deposit-only recovery removed them all). A node may not add local transactions, change the order, or skip a failing transaction to make the block valid.
+23. **Payload attributes are deterministic.** Given the L2 parent, a validly chosen L1 origin, canonical L1 inputs and the active rules, every non-transaction payload attribute is fully fixed. Neither the batcher nor local execution defaults can override them.
+24. **Deposit-only recovery.** Where the protocol allows recovery from a payload that is definitely invalid, the node retries on the same parent with the same non-transaction attributes and exactly the original deposits in order, and removes all sequencer transactions. Only a valid replacement may move the chain forward, and it invalidates the unread rest of its channel. Missing inputs, local errors and unfinished validation never justify a replacement.

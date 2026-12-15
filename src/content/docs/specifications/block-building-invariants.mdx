@@ -1,0 +1,32 @@
+---
+title: Block-Building Invariants
+description: The 13 rules for how a Base builder turns a parent block and payload attributes into a sealed payload, picks pool transactions, and keeps local metering out of consensus.
+sources:
+- base/base:docs/invariants/block-building.md
+---
+
+The [Block Building](/network/block-building) page explains how Base produces blocks. This page lists the rules a builder must keep while it does that work: rebuilding a payload from its inputs, choosing transactions from the pool, and metering local resources.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Payload fidelity
+
+1. **Replay from the exact parent.** The build starts from the state of the named parent block. The child's block environment comes from that parent, the payload attributes and the chain rules in force. Running the same inputs and the same sealed transaction list in order again must give the same header and the same consensus commitments.
+2. **Required inputs go first.** The opening system transitions and the protocol-required transactions run in their set order before the builder looks at the pool. Payload attributes that carry a transaction in a noncanonical encoding are rejected. In a pool-free replay, the builder runs exactly the transaction list it was given, in order, or the build fails.
+3. **Deposits come only from the rollup rules.** A canonical block holds only the deposits that the rollup rules call for. User batch data and pool selection can never add a deposit.
+4. **No blob transactions on L2.** Payload attributes that contain a blob transaction are rejected, and the builder never takes a blob transaction from the pool.
+5. **Deliver what was asked for.** The builder returns only a sealed payload built for the parent and payload attributes in the request. After an attempt is cancelled, it must not publish a new payload or say that one is ready. A result already published for the same request stays valid after the cancellation.
+
+## Pool inclusion
+
+6. **Execute before including.** A pool transaction goes into the block only after the builder runs it under the active rules at its exact position. A valid transaction can still revert. An invalid candidate, or one that local policy rules out, is skipped, and the build carries on.
+7. **Skipped transactions leave no trace.** A transaction the builder leaves out adds nothing to the block: no state changes, receipts, gas, data use, fee revenue or local resource use. This is true even when the builder ran the transaction before it chose to drop it.
+8. **Candidates must fit what is left.** The builder counts all usage already included against each block limit. For a candidate it reserves the declared gas plus any extra gas the protocol needs. A candidate that would break a protocol limit, or an enforced local limit on gas, size, data availability or resources, is skipped. Not fitting in this block does not rule the candidate out for later blocks.
+9. **A tip counts only if it is funded.** A promised producer tip must not raise a candidate's priority when the current block state shows the fee payer cannot cover the prepayment, or the sender cannot pay the tip. When the sender also pays the fees, one balance must cover both. The tip counts as revenue only when the transfer commits.
+10. **Conditions must hold at inclusion time.** A transaction sent as a conditional submission is included through that path only when every condition holds for the target block and for the state just before it runs. An unsupported or expired condition, or a failed read needed to check one, blocks inclusion through that submission. A short-lived mismatch or read failure does not rule it out for good.
+11. **Condition checks have a budget.** Each build has a fixed budget for checking and rechecking conditions. When the budget runs out, candidates that still need a check wait. Their conditions are not treated as false, and the builder keeps looking at other eligible transactions.
+12. **Sealing is never held up.** When the build deadline arrives or the build is cancelled, the builder stops picking new pool transactions quickly. Any extra wait for condition tracking or bookkeeping during a build is capped, so local work cannot delay sealing the payload.
+
+## Local metering
+
+13. **Metering guides selection, never consensus.** A candidate is charged only for usage that it caused, not for another transaction's usage or a shared total. A missing estimate or a failed metering step does not on its own exclude the candidate or stop the build. For a fixed parent, block environment and ordered transaction list, local metering never changes execution results, protocol gas, fees or block validity.

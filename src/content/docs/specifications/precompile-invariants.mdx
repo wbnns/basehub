@@ -1,0 +1,56 @@
+---
+title: Precompile Invariants
+description: The 28 safety and soundness rules for Base's stateful native precompiles — execution context, activation, the B20 token factory and lifecycle, roles and compliance policies, the policy registry and cryptographic input limits.
+sources:
+- base/base:docs/invariants/precompiles.md
+---
+
+Base runs several stateful native precompiles, including the [B20](/specifications/b20) token factory, the policy registry and the activation registry. This page lists the rules those precompiles must keep. They cover how a precompile runs, how native tokens are created and accounted for, how roles and compliance policies apply, and how features are switched on.
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Execution safety and activation
+
+1. **Run only in its own context.** Each stateful precompile executes in its own account context and nowhere else. A call that borrows another account's execution context is rejected.
+2. **Static calls change nothing.** A static call into a stateful precompile cannot change persistent or transient state, deploy code or emit logs. This holds during token initialization too.
+3. **Results follow the block's fork.** A stateful precompile offers the operations of the block's protocol version and runs them under that version's rules. A later upgrade must not change the result of replaying an older block. For the same block, pre-state and chain config, block execution and proof verification must agree on the outcome, gas, logs and state changes.
+4. **Reverts are all or nothing.** A failed precompile call commits no state changes and no logs from that call.
+5. **Out of gas and storage failures are not reverts.** A call that cannot meet a protocol gas requirement halts out of gas. If the execution engine cannot read or write the state it needs in its backing store, execution fails with no valid EVM result. Neither case is an application revert.
+6. **Stateful precompiles take no value.** They reject calls that carry a non-zero native value. The one historical exception is the activation registry before its non-payable rule took effect.
+7. **Precompile storage survives account clearing.** Clearing empty accounts must not wipe the persistent storage of the precompile account that owns it.
+8. **Crypto input limits are hard limits.** A call to a cryptographic precompile that goes over an active input limit fails. Paying more gas cannot buy an exception.
+9. **Work stays in proportion to gas.** Inputs a caller controls must never make a precompile do unbounded native computation, storage or memory work, or work out of proportion to the gas charged. This includes malformed inputs, reverted calls and nested calls. Results on older protocol versions must stay as they were.
+10. **No calls into ordinary contracts.** A stateful precompile never runs arbitrary EVM bytecode or calls a non-precompile contract to do its work, including during token creation initialization calls and asset announcements. It may only read state from, or call, operations of protocol-defined precompiles.
+
+## Native token factory and lifecycle
+
+11. **Only the factory creates tokens.** Only the factory can deploy a usable native token in the protocol-reserved namespace, and only while creation of that variant is active. The token address depends on the creator, variant and salt, and creation can never overwrite existing code. Turning creation off later never turns off existing tokens.
+12. **Bootstrap authority is narrow.** The factory has bootstrap authority only during token creation, acting as itself and only on the new token. Its exceptions cover the set initialization role checks and ordinary transfer policies. Every other rule stays in force, the self-burn and seizure role checks among them.
+
+## Native token accounting and approvals
+
+13. **Balances add up and supply stays in range.** In raw token units, total supply equals the sum of all balances. A transfer or seizure moves the same amount from source to recipient and leaves total supply alone. Minting and burning change the account balance and total supply by the same amount. No debit can be larger than the source balance. The supply cap must be at least the current supply and at most the protocol maximum.
+14. **Forbidden holders and destinations.** The zero address never holds tokens, grants an allowance or receives one. Mints, transfers and seizures can never send tokens to the zero address. In protocol versions that forbid self-crediting, these operations also cannot credit the token's own address, but a balance already held there can still be recovered.
+15. **Only owners authorize spending.** Only an owner, or a valid permit from that owner, can authorize a spender. A transfer that uses an allowance must stay inside the owner's allowance for the actual caller. On success, it lowers a finite allowance by the amount moved and leaves an unlimited allowance as it was. A direct transfer from the caller's own balance uses no allowance.
+16. **Permits are single-use and bound to their domain.** A permit sets only the spender and amount that the non-zero owner signed for, on the active chain and token, before the deadline and with the owner's current nonce. An expired permit is invalid. A successful permit uses up that owner's permit nonce exactly once.
+
+## Native token roles, compliance and asset announcements
+
+17. **Privileged operations need a role.** Outside the factory bootstrap exceptions, a privileged token operation needs the caller to hold the required active role on that token.
+18. **A pause applies everywhere.** A paused operation cannot run through any entry point, including batches, announcements and the factory bootstrap.
+19. **The last default admin is protected.** Revocation and ordinary renunciation cannot remove a token's last default administrator. Only that last administrator can give up the role, through an explicit last-admin renunciation.
+20. **No admin means roles are frozen for good.** Once a token has no default administrator, whether it was created without one or the last one renounced, no default administrator can ever be granted again. After creation is complete with no default administrator, role grants, admin-led revocations and role-admin changes are disabled forever. Existing role holders can still renounce their own roles.
+21. **Each operation checks its own policies.** Outside the factory bootstrap, an ordinary transfer must pass the token's sender and recipient policies. The executor policy must authorize the caller on third-party transfers and, in protocol versions that extend it, on transfers the owner runs too. A mint always needs an authorized mint recipient. Burning blocked funds always needs the sender policy to deny the debited account.
+22. **Seizure follows policy.** A compliance seizure may debit only a non-zero account that the token's seizure-exemption policy does not protect. With no exemption policy set, no account can be seized. The recipient must differ from the source, be a credit destination the active protocol version allows, and be authorized by the token's seizure-receiver policy.
+23. **Asset announcements are single-use and atomic.** An announcement uses its token-scoped ID at most once, together with its operations in one step. It rejects nested announcements and gives its operations no extra authority.
+
+## Policy registry and activation governance
+
+24. **Only the admin edits a policy, and handoff takes two steps.** Policy edits, pending-admin nominations and admin renunciations need a non-zero caller who is the policy's current admin. The handoff finishes only after the staged non-zero nominee accepts.
+25. **Composite policies are bounded and acyclic.** A composite policy may reference only a limited number of existing custom leaf policies, or their inverses where supported. It can never contain another composite or form a cycle.
+26. **Policies are enforced live.** A token can attach only a policy that exists, and only to a supported operation. Enforcement reads the policy's current live state. Writes to the policy registry need the registry to be active, and turning the registry off never stops the evaluation of policies already attached to tokens.
+27. **Activation fails closed.** Features the registry controls start inactive. Only the current effective activation administrator can change whether a feature is available. Where rotation is supported, only that administrator can name a non-zero successor, who replaces the old authority rather than joining it. With no effective administrator, neither action is possible.
+
+## Protocol execution-context boundary
+
+28. **Context and nonce interfaces are read-only.** EVM callers can only read from the transaction-context and native nonce-manager precompiles. Transaction-context queries return only the current transaction's protocol-resolved sender, payer and sender actor identity. Callers cannot forge or swap those identities or carry them into another transaction. The native nonce interface answers queries for any account and any non-zero nonce key, but gives EVM callers no way to advance, clear or change replay state.

@@ -1,0 +1,38 @@
+---
+title: Upgrade Invariants
+description: The 16 rules for how Base nodes read upgrade schedules, take activation signals from L1, enforce protocol version requirements and process blocks across an activation.
+sources:
+- base/base:docs/invariants/upgrades.md
+---
+
+Base network upgrades can be scheduled locally or signaled on L1. This page lists the rules nodes must keep when they read those schedules, check protocol versions and process the blocks around an activation. For the code changes that land a new upgrade, see [Adding a New Network Upgrade](/node-operations/upgrades).
+
+The rules are grouped as upstream groups them, and the numbers match.
+
+## Schedule identity and history
+
+1. **Registration positions never change.** An upgrade keeps the same registration position in the onchain schedule and in proof schedule commitments in every release. New upgrades are added at the end. Existing positions are never renumbered or reused.
+2. **Execution revisions come in order.** An execution revision cannot activate before, or without, the execution revisions it depends on. When block time selects the execution revision, the highest active one governs the block and brings its prerequisite execution rules with it. Selecting an execution revision does not switch on optional or derivation-only upgrades that have their own schedule.
+3. **Finalized history stays as it was.** A schedule update must not activate, move or cancel an upgrade inside finalized L2 history. Replaying a finalized block applies the same rules as before the update.
+4. **Explicit dates and cancellations.** Once adopted, an onchain entry takes priority over the local activation date. A zero timestamp cancels the activation. It does not activate the upgrade at genesis or bring back a local default. An entry missing from the adopted schedule overrides nothing.
+
+## Signal authority and schedule adoption
+
+5. **One authoritative L1 snapshot.** Onchain activation times and protocol version requirements come from the chain's configured signal contract, read at a single L1 block hash that the node's L1 read policy picks. The contract can override only contract-backed upgrades, never non-contract-backed or genesis-only ones, and its overrides apply only to that chain. Seeing a signal without enforcing it permits neither a rule change nor a halt.
+6. **Schedules are replaced whole.** A node checks the full schedule before it replaces that chain's overrides as one set. A failed, empty, oversized or malformed read leaves the previous set in place. Unknown positions at the end do not become local overrides. A stale or outdated read must not overwrite a newer adopted snapshot. If a newer valid schedule is shorter, it still replaces the whole set, so removed entries do not stay behind.
+7. **One schedule per block.** A node uses one effective schedule for the whole production or validation of a block. When onchain signals are authoritative, the node may skip the authoritative schedule and use local defaults only if it can show those local rules match the authoritative rules for that block.
+
+## Protocol version requirements
+
+8. **Version order follows the protocol.** Compatibility uses the protocol's own version ordering, not the numeric order of the encoded values. A node cannot meet a requirement in a version format it does not recognize.
+9. **Compatibility at activation.** A node must not accept or produce a block at or after an activation whose version requirement, in the schedule it enforces, is above what it supports. This holds even for an unknown position at the end of the schedule. While it enforces live updates, it rechecks compatibility whenever a requirement changes, even if the date stays the same. A failed or empty read does not remove or delay a requirement already in place.
+10. **When an incompatibility halt is valid.** An activation timestamp above zero that comes with no nonzero minimum protocol version is malformed. Malformed data does not change adopted rules and is not a reason to halt a node that is already running. A cancelled activation adds no version requirement of its own.
+
+## Block rules and activation transitions
+
+11. **Derivation and execution agree.** For the same chain, block and effective schedule, derivation and execution must agree on the shared rules that decide the block's validity and effects. Execution applies the EVM rules of the selected revision. An upgrade that touches only derivation never picks an execution revision.
+12. **Activation parameters must be valid.** At startup and on later schedule updates, a node adopts an activation only when the chain parameters that upgrade needs are present and valid.
+13. **Activation uses block time.** A timestamp gate is active at or after its activation time, judged by the protocol-designated block timestamp, not the wall clock. An action set for the activation boundary runs only on the non-genesis block where the gate is active and was inactive on its real parent.
+14. **Transition blocks.** A transition block must carry the required upgrade deposits with their exact bytes and positions, and leave out transactions that are not allowed in that block. State changes before the transactions run in their set order. Each system transaction or call must use a format that the target contract supports when it runs.
+15. **State migrations are durable.** A migration tied to a state marker applies only while the upgrade is active and its required state conditions hold. If those conditions do not hold before the migration completes, block execution fails rather than quietly skipping it. Once the marker records completion, later blocks do not run the migration again or overwrite later governance changes.
+16. **Block intervals stay continuous.** When the L2 block interval changes, the new interval is anchored at the first old-schedule slot at or after activation. Earlier blocks keep their timestamps, and later blocks step forward from that slot at the new interval. Validation picks the interval by block number, not by the timestamp the block claims.

@@ -3,6 +3,7 @@ title: DeFi Integrations
 description: Adding swaps, lending, borrowing, and vault-based earn to an app on Base — the 0x AllowanceHolder flow, approval hazards, and what a safe position UI has to show before a user signs.
 sources:
 - docs.base.org:build-on-base/integrate-defi/integrate-lending
+- docs.base.org:build-on-base/integrate-defi/integrate-borrowing
 - base/docs:docs/build-on-base/integrate-defi/integrate-trading.mdx
 - base/docs:docs/build-on-base/integrate-defi/integrate-lending.mdx
 - base/docs:docs/build-on-base/integrate-defi/integrate-borrowing.mdx
@@ -60,6 +61,8 @@ Discovery, position reads, and deposits work the same way for both providers. Th
 Borrowing adds a liquidation surface, which makes the display requirement stricter rather than merely advisable. Show collateral value, outstanding debt, the liquidation parameters, and position health — both as they stand and as they would stand after the action.
 
 Health is not static between render and signature. Collateral prices move, oracles update, and interest accrues, so re-fetch immediately before the user signs rather than trusting a value fetched when the screen was drawn. If an action would leave the position unsafe, say so plainly before it is signed, not after.
+
+The Base Earn API will add a hosted borrow route for Morpho Blue markets, but it is not live yet (Aave v4 borrowing is also still to come). When it ships, one call builds an atomic batch that borrows, or adds collateral and borrows together, with a 25 bps origination fee added to the debt. It will not read positions or handle repayment, so your app still needs its own Morpho integration for monitoring and paying the loan back. The [Base Earn API](/api-reference/base-earn-api/#morpho-borrow-coming-soon) page has the preview details.
 
 ## Vault-based earn
 
