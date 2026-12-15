@@ -1,9 +1,15 @@
 ---
 title: newFlashblocks
-description: Subscribe to the full Flashblock payload stream and receive each pre-confirmed block delta as the sequencer builds it, every ~200ms.
+description: Retired at Denim (2026). Subscribe to the full Flashblock payload stream and receive each pre-confirmed block delta as the sequencer builds it, every ~200ms.
 sources:
 - base/docs:docs/base-chain/api-reference/flashblocks-api/newFlashblocks.mdx
 ---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Flashblocks are retired">
+Base stopped producing Flashblocks when [Denim](/specifications/denim-200ms-blocks/) activated: on Sepolia on October 21, 2026 and on Mainnet on November 5, 2026. Base now seals a canonical block every 200ms, and it turned off the public Flashblocks WebSocket endpoints on November 19, 2026. This page describes the old design. To move an integration, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
+</Aside>
 
 Subscribe via `eth_subscribe` to receive full block state updates as each Flashblock is built. Each message contains the accumulated pre-confirmed state for the block in progress.
 

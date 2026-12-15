@@ -1,9 +1,15 @@
 ---
 title: newFlashblockTransactions
-description: Subscribe to receive each transaction the sequencer pre-confirms into a Flashblock, optionally with full transaction and log data.
+description: Retired at Denim (2026). Subscribe to receive each transaction the sequencer pre-confirms into a Flashblock, optionally with full transaction and log data.
 sources:
 - base/docs:docs/base-chain/api-reference/flashblocks-api/newFlashblockTransactions.mdx
 ---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Flashblocks are retired">
+Base stopped producing Flashblocks when [Denim](/specifications/denim-200ms-blocks/) activated: on Sepolia on October 21, 2026 and on Mainnet on November 5, 2026. Base now seals a canonical block every 200ms, and it turned off the public Flashblocks WebSocket endpoints on November 19, 2026. This page describes the old design. To move an integration, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
+</Aside>
 
 Subscribe via `eth_subscribe` to receive each transaction as it is pre-confirmed into a Flashblock. Pass `true` as the second parameter to receive full transaction and log data.
 

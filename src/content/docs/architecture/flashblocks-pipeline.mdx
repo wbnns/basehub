@@ -1,9 +1,15 @@
 ---
 title: Flashblocks Pipeline
-description: How the builder produces flashblocks at 200ms sub-block intervals, streams them over WebSockets, and reconciles state at block boundaries.
+description: Retired at Denim (2026). How the builder produces flashblocks at 200ms sub-block intervals, streams them over WebSockets, and reconciles state at block boundaries.
 sources:
 - base/docs:docs/base-chain/flashblocks/architecture.mdx
 ---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Flashblocks are retired">
+Base stopped producing Flashblocks when [Denim](/specifications/denim-200ms-blocks/) activated: on Sepolia on October 21, 2026 and on Mainnet on November 5, 2026. Base now seals a canonical block every 200ms, and it turned off the public Flashblocks WebSocket endpoints on November 19, 2026. This page describes the old design. To move an integration, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
+</Aside>
 
 Flashblocks are partial block updates the builder emits every 200 milliseconds within a 2-second L2 block. They deliver sub-second inclusion confirmation without altering the sealed block or the consensus protocol.
 

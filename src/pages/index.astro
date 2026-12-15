@@ -75,10 +75,10 @@ const recentChangelog = getRecent(5);
         <p>Every JSON-RPC method on Base, with parameters and examples.</p>
       </a>
 
-      <a class="home-card" href="/flashblocks/overview/">
+      <a class="home-card" href="/specifications/denim-200ms-blocks/">
         <span class="home-card-icon" aria-hidden="true"><Icon name="document" size="1.125rem" /></span>
-        <h3>Flashblocks <span class="home-arrow" aria-hidden="true">→</span></h3>
-        <p>The 200ms preconfirmation protocol — overview, integration, and spec.</p>
+        <h3>200ms blocks <span class="home-arrow" aria-hidden="true">→</span></h3>
+        <p>Since Denim, Base seals a canonical block every 200ms. Flashblocks are retired.</p>
       </a>
 
       <a class="home-card" href="/getting-started/prerequisites/">
@@ -104,13 +104,13 @@ const recentChangelog = getRecent(5);
         <pre class="home-card-snippet"><code>cast block-number --rpc-url https://mainnet.base.org</code></pre>
       </a>
 
-      <a class="home-card home-card--feature" href="/flashblocks/app-integration/">
+      <a class="home-card home-card--feature" href="/flashblocks/migrate-to-200ms-blocks/">
         <div class="home-card-body">
-          <span class="home-card-eyebrow">Stream Flashblocks</span>
-          <h3>Subscribe to 200ms preconfirmations <span class="home-arrow" aria-hidden="true">→</span></h3>
-          <p>WebSocket stream of mini-blocks delivered five times per slot.</p>
+          <span class="home-card-eyebrow">Migrate from Flashblocks</span>
+          <h3>Move to 200ms canonical blocks <span class="home-arrow" aria-hidden="true">→</span></h3>
+          <p>Flashblocks streams and pending reads stopped at Denim. Swap each one for its canonical equivalent.</p>
         </div>
-        <pre class="home-card-snippet"><code>wscat -c wss://mainnet.base.org/flashblocks</code></pre>
+        <pre class="home-card-snippet"><code>eth_subscribe("newHeads")  # was newFlashblocks</code></pre>
       </a>
     </section>
 
@@ -120,6 +120,7 @@ const recentChangelog = getRecent(5);
         <li><a href="/network/base-contracts/">Base contracts <span aria-hidden="true">→</span></a></li>
         <li><a href="/network/network-fees/">Fee model <span aria-hidden="true">→</span></a></li>
         <li><a href="/network/diffs-ethereum-base/">Base vs. Ethereum <span aria-hidden="true">→</span></a></li>
+        <li><a href="/flashblocks/migrate-to-200ms-blocks/">Migrate from Flashblocks <span aria-hidden="true">→</span></a></li>
         <li><a href="/network/bridges/">Bridges <span aria-hidden="true">→</span></a></li>
         <li><a href="/network/network-faucets/">Faucets <span aria-hidden="true">→</span></a></li>
         <li><a href="/node-operations/node-providers/">Node providers <span aria-hidden="true">→</span></a></li>

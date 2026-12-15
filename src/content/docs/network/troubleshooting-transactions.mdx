@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting Transactions
-description: Diagnose pending, rejected, failed, or slow Base transactions, with fixes for fee, nonce, gas, and Flashblocks issues.
+description: Diagnose pending, rejected, failed, or slow Base transactions, with fixes for fee, nonce, gas, and confirmation-time issues.
 sources:
 - base/docs:docs/base-chain/network-information/troubleshooting-transactions.mdx
 ---
@@ -79,27 +79,19 @@ Contract logic triggered a revert.
 
 ### Confirmation tiers
 
-Base produces an L2 block every 2 seconds, while [Flashblocks](/flashblocks/app-integration/) emit preconfirmations every 200ms.
+Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical L2 block every 200ms. Flashblocks preconfirmations are retired, so the first confirmation is the sealed block itself.
 
 | Confirmation level | Time | Description |
 |--------------------|------|-------------|
-| Flashblock preconfirmation | ~200ms | Transaction included in a preconfirmation |
-| L2 block inclusion | ~2s | Transaction included in a sealed L2 block |
+| L2 block inclusion | ~200ms | Transaction included in a sealed L2 block |
 | L1 batch inclusion | ~2m | Transaction posted to Ethereum |
 | L1 finality | ~20m | Ethereum batch is finalized |
 
 See [Transaction Finality](/network/transaction-finality/) for the full breakdown.
 
-### Use a Flashblocks-aware endpoint
+### Poll for the receipt at the block rate
 
-For the fastest possible confirmation, point your client at the Flashblocks RPC endpoint:
-
-| Network | Flashblocks RPC |
-|---------|-----------------|
-| Mainnet | `https://mainnet.base.org` |
-| Sepolia | `https://sepolia.base.org` |
-
-These endpoints return receipts as soon as the transaction lands in a Flashblock instead of waiting for the full L2 block.
+A receipt is ready as soon as the 200ms block that holds the transaction is sealed. Poll `eth_getTransactionReceipt` at a short interval, or wait for new blocks with `eth_subscribe("newHeads")` on a WebSocket provider. If your client still waits for Flashblocks preconfirmations, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
 
 ## Debugging tools
 

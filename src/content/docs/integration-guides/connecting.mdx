@@ -18,8 +18,7 @@ Connect to Base mainnet or the Sepolia testnet using public RPC endpoints, your 
 | Network name | Base |
 | Chain ID | `8453` (`0x2105`) |
 | Currency | ETH |
-| Block time | 2 seconds |
-| Flashblock interval | 200ms |
+| Block time | 200ms (since [Denim](/specifications/denim-200ms-blocks/)) |
 | L1 settlement | Ethereum Mainnet |
 | Explorer | [basescan.org](https://basescan.org) |
 
@@ -30,7 +29,7 @@ Connect to Base mainnet or the Sepolia testnet using public RPC endpoints, your 
 | Network name | Base Sepolia |
 | Chain ID | `84532` (`0x14a34`) |
 | Currency | ETH (testnet) |
-| Block time | 2 seconds |
+| Block time | 200ms (since [Denim](/specifications/denim-200ms-blocks/)) |
 | L1 settlement | Ethereum Sepolia |
 | Explorer | [sepolia.basescan.org](https://sepolia.basescan.org) |
 
@@ -255,9 +254,9 @@ Base nodes expose the standard Ethereum JSON-RPC interface. The following namesp
 | `eth_getLogs` | Returns logs matching a filter. |
 | `eth_chainId` | Returns the chain ID. |
 
-### Flashblocks support
+### The `"pending"` tag
 
-The `"pending"` block tag is supported across applicable methods when flashblocks are enabled. See [Flashblocks RPC](/integration-guides/flashblocks-rpc/) for details on querying preconfirmed state.
+Flashblocks are retired. Since [Denim](/specifications/denim-200ms-blocks/), Base seals a canonical block every 200ms, and the `"pending"` tag resolves to the latest canonical block. Use `"latest"`. If your code still reads Flashblocks state, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
 
 ## Troubleshooting
 
@@ -269,11 +268,11 @@ The `"pending"` block tag is supported across applicable methods when flashblock
 | Connection refused on port 8545 | Node HTTP RPC not enabled. | Start the node with `--http` and `--http.addr 0.0.0.0`. |
 | Empty response for `eth_getLogs` | Block range too large. | Reduce the `fromBlock`/`toBlock` range (max ~2000 blocks per query). |
 | Wrong chain ID | Connected to wrong network. | Verify the RPC URL matches the intended network. |
-| `nonce too low` | Transaction nonce already used. | Use `"pending"` tag with `eth_getTransactionCount` for the latest nonce. |
+| `nonce too low` | Transaction nonce already used. | Read the nonce with `eth_getTransactionCount` at `"latest"` and track in-flight nonces in your client. |
 
 ## Further reading
 
-- [Flashblocks RPC](/integration-guides/flashblocks-rpc/) — query preconfirmed state with the `"pending"` tag.
+- [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/) — replace Flashblocks subscriptions and `"pending"` reads.
 - [Transaction Pool](/integration-guides/txpool/) — inspect and manage the txpool.
 - [Metering RPC](/integration-guides/metering-rpc/) — resource metering API.
 - [Node configuration](/node-operations/configuration/) — detailed node configuration options.

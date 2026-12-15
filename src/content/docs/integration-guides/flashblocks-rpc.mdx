@@ -1,12 +1,18 @@
 ---
 title: Flashblocks RPC
-description: Read preconfirmed Base state and stream sub-block updates over JSON-RPC and WebSocket.
+description: Retired at Denim (2026). Read preconfirmed Base state and stream sub-block updates over JSON-RPC and WebSocket.
 sources:
 - base/docs:docs/base-chain/flashblocks/app-integration.mdx
 - base/docs:docs/base-chain/flashblocks/overview.mdx
 ---
 
 import CodeColumns from '../../../components/CodeColumns.astro';
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Flashblocks are retired">
+Base stopped producing Flashblocks when [Denim](/specifications/denim-200ms-blocks/) activated: on Sepolia on October 21, 2026 and on Mainnet on November 5, 2026. Base now seals a canonical block every 200ms, and it turned off the public Flashblocks WebSocket endpoints on November 19, 2026. This page describes the old design. To move an integration, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
+</Aside>
 
 Flashblocks are sub-block preconfirmations produced every 200ms on Base. Read preconfirmed balances, nonces, receipts, and block data through standard JSON-RPC, or stream every flashblock as it lands.
 

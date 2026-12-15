@@ -135,16 +135,6 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Flashblocks',
-					items: [
-						{ label: 'Overview', slug: 'flashblocks/overview' },
-						{ label: 'Architecture', slug: 'flashblocks/architecture' },
-						{ label: 'App Integration', slug: 'flashblocks/app-integration' },
-						{ label: 'Migrate to 200ms Blocks', slug: 'flashblocks/migrate-to-200ms-blocks' },
-						{ label: 'FAQ', slug: 'flashblocks/faq' },
-					],
-				},
-				{
 					label: 'API Reference',
 					items: [
 						{ label: 'RPC Overview', slug: 'api-reference/rpc-overview' },
@@ -197,7 +187,7 @@ export default defineConfig({
 							],
 						},
 						{
-							label: 'Flashblocks API',
+							label: 'Flashblocks API (retired)',
 							collapsed: true,
 							items: [
 								{ label: 'Overview', slug: 'api-reference/flashblocks/overview' },
@@ -360,7 +350,7 @@ export default defineConfig({
 					label: 'Integration Guides',
 					items: [
 						{ label: 'Connecting to Base', slug: 'integration-guides/connecting' },
-						{ label: 'Flashblocks RPC', slug: 'integration-guides/flashblocks-rpc' },
+						{ label: 'Flashblocks RPC (retired)', slug: 'integration-guides/flashblocks-rpc' },
 						{ label: 'Metering RPC', slug: 'integration-guides/metering-rpc' },
 						{ label: 'Transaction Pool', slug: 'integration-guides/txpool' },
 						{ label: 'Builder Codes', slug: 'integration-guides/builder-codes' },
@@ -372,6 +362,17 @@ export default defineConfig({
 						{ label: 'DeFi Integrations', slug: 'integration-guides/defi-integrations' },
 						{ label: 'Base Earn with Server-Side Signers', slug: 'integration-guides/base-earn-server-side-signers' },
 						{ label: 'Private Transactions', slug: 'integration-guides/private-transactions' },
+					],
+				},
+				{
+					label: 'Flashblocks (retired)',
+					collapsed: true,
+					items: [
+						{ label: 'Migrate to 200ms Blocks', slug: 'flashblocks/migrate-to-200ms-blocks' },
+						{ label: 'Overview', slug: 'flashblocks/overview' },
+						{ label: 'Architecture', slug: 'flashblocks/architecture' },
+						{ label: 'App Integration', slug: 'flashblocks/app-integration' },
+						{ label: 'FAQ', slug: 'flashblocks/faq' },
 					],
 				},
 				{
@@ -402,7 +403,7 @@ export default defineConfig({
 						{ label: 'Protocol Overview', slug: 'architecture/protocol-overview' },
 						{ label: 'Crate Graph', slug: 'architecture/crate-graph' },
 						{ label: 'Execution Pipeline', slug: 'architecture/execution-pipeline' },
-						{ label: 'Flashblocks Pipeline', slug: 'architecture/flashblocks-pipeline' },
+						{ label: 'Flashblocks Pipeline (retired)', slug: 'architecture/flashblocks-pipeline' },
 						{ label: 'June 2026 Outage Postmortem', slug: 'architecture/june-2026-block-production-outage' },
 						{ label: 'Native Account Abstraction', slug: 'architecture/native-account-abstraction' },
 						{ label: 'Onchain Nitro Attestation Validation', slug: 'architecture/nitro-validator' },
@@ -425,7 +426,7 @@ export default defineConfig({
 				{
 					label: 'Specifications',
 					items: [
-						{ label: 'Flashblocks', slug: 'specifications/flashblocks' },
+						{ label: 'Flashblocks (retired)', slug: 'specifications/flashblocks' },
 						{ label: 'Access Lists (FAL)', slug: 'specifications/access-lists' },
 						{ label: 'P2P', slug: 'specifications/p2p' },
 						{ label: 'Configuration', slug: 'specifications/configuration' },

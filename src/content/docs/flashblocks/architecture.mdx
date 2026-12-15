@@ -1,9 +1,15 @@
 ---
 title: Flashblocks Architecture
-description: Sequencer topology and infrastructure components — rollup-boost, base-builder, websocket-proxy, and base — that power Flashblocks on Base.
+description: Retired at Denim (2026). Sequencer topology and infrastructure components — rollup-boost, base-builder, websocket-proxy, and base — that power Flashblocks on Base.
 sources:
 - base/docs:docs/base-chain/flashblocks/architecture.mdx
 ---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Flashblocks are retired">
+Base stopped producing Flashblocks when [Denim](/specifications/denim-200ms-blocks/) activated: on Sepolia on October 21, 2026 and on Mainnet on November 5, 2026. Base now seals a canonical block every 200ms, and it turned off the public Flashblocks WebSocket endpoints on November 19, 2026. This page describes the old design. To move an integration, see [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/).
+</Aside>
 
 The Flashblocks pipeline layers four new components — rollup-boost, base-builder, websocket-proxy, and base — onto Base's existing high-availability sequencer.
 

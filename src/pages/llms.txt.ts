@@ -6,7 +6,7 @@ const SITE = 'https://basehub.org';
 const SECTION_TITLES: Record<string, string> = {
   introduction: 'Introduction',
   network: 'Network',
-  flashblocks: 'Flashblocks',
+  flashblocks: 'Flashblocks (retired)',
   'api-reference': 'API Reference',
   'integration-guides': 'Integration Guides',
   'getting-started': 'Run a Node',
@@ -38,9 +38,9 @@ export const GET: APIRoute = async () => {
   const sectionOrder = [
     'introduction',
     'network',
-    'flashblocks',
     'api-reference',
     'integration-guides',
+    'flashblocks',
     'getting-started',
     'node-operations',
     'architecture',
