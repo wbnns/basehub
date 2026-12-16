@@ -2,7 +2,8 @@
 title: Accept Payments
 description: The onchain payment lifecycle on Base — direct USDC and B20 checkout, the Commerce Payments Protocol for charge, authorize, capture, void, and refund, x402 for APIs and agents, payouts, and reconciliation.
 sources:
-- docs.base.org:build-on-base/accept-payments/charge-for-an-api
+- docs.base.org:build-on-base/accept-payments/how-micropayments-work
+- docs.base.org:build-on-base/accept-payments/accept-micropayments
 - base/docs:docs/build-on-base/accept-payments/make-a-simple-payment.mdx
 - base/docs:docs/build-on-base/accept-payments/request-a-payment.mdx
 - base/docs:docs/build-on-base/accept-payments/authorize-a-payment.mdx
@@ -32,7 +33,7 @@ Two rails carry almost all of it:
 | Direct USDC | Wallet-agnostic ERC-20 checkout | viem |
 | B20 with memo | Issuer tokens and onchain reconciliation | viem or Solidity |
 
-USDC lives at `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` on Base mainnet and `0x036CbD53842c5426634e7929541eC2318f3dCF7c` on Base Sepolia. [B20](/specifications/b20/) adds issuer policy controls and an order memo written onchain beside the transfer.
+USDC lives at `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` on Base mainnet and `0x036CbD53842c5426634e7929541eC2318f3dCF7e` on Base Sepolia. [B20](/specifications/b20/) adds issuer policy controls and an order memo written onchain beside the transfer.
 
 <Aside type="caution">
 Testnet deployments get reset. Before you ask anyone to sign, confirm `eth_getCode` returns bytecode at the USDC address you configured, and that your faucet handed out that same asset. A stale address fails at signature time, in front of the user.
@@ -321,6 +322,10 @@ Do not emit billable output before the middleware has verified the authorization
 
 Treat the facilitator's response and your own fulfilment record as two separate facts. A retried paid request must not deliver a one-time resource twice.
 
+### Sub-cent prices on testnet: the `clearing` scheme
+
+For prices too small to settle one by one, Base runs [Base Micropayments](/api-reference/base-micropayments-api/) on the x402 `clearing` scheme. Buyers fund a single shared deposit of at least 1 USDC, each call is confirmed offchain, and Base nets balances onchain every 60 seconds, so a request can cost as little as 0.000001 USDC plus a 1% buyer fee. Sellers protect a route with `scheme: "clearing"` through `@x402/base` and the CDP x402 Facilitator and receive the full price at their EOA. It is available on Base Sepolia only; on mainnet, use `exact`, `upto`, or `batch-settlement` above.
+
 ### The buyer side
 
 An agent wraps its HTTP client so it can read a 402, pick a scheme it supports, sign, and retry. The important part is that policy runs *before* any signature exists — network, asset, per-request cap, and a session-cumulative cap:
@@ -371,6 +376,17 @@ The protocol has no scheduler. Your backend decides when each charge fires. Guar
 A WebSocket subscription gives you low-latency wakeups. It is not the source of truth. `eth_getLogs` across an overlapping window is, because it survives disconnects and reorgs — so use the subscription only to trigger a backfill, and let the backfill decide what is real.
 
 For protocol payments, watch the v1.1.0 escrow for `PaymentAuthorized`, `PaymentCharged`, `PaymentCaptured`, `PaymentVoided`, `PaymentReclaimed`, and `PaymentRefunded`. All six index `paymentInfoHash`, which becomes the key of your ledger.
+
+To filter logs by event, match `topics[0]` against the values below. `paymentInfoHash` (`bytes32 indexed`) is always `topics[1]`, and every other field is ABI-encoded in `log.data`. The tuple in the first two signatures is the 12-field `PaymentInfo` struct.
+
+| Event | Canonical ABI signature | `topic0` |
+| --- | --- | --- |
+| `PaymentAuthorized` | `PaymentAuthorized(bytes32,(address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,address)` | `0x1c81fb2e3bab27f6bb09bee9a0dddf61600b7cbaf2c12683e4864e0cbdb9d284` |
+| `PaymentCharged` | `PaymentCharged(bytes32,(address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,address,uint256,address)` | `0x137b0e73e4453f43c2e1ad2552980a0e0c7e988764619974ca26d37a7159940c` |
+| `PaymentCaptured` | `PaymentCaptured(bytes32,uint256,uint256,address)` | `0xac1e0db1957daedbc6944bcb4c8dc947ff8101d710671ac2ec26309f7f38d58e` |
+| `PaymentRefunded` | `PaymentRefunded(bytes32,uint256,address)` | `0x1bf415371b303ca6b8bbb4ce479b177cba5ad15dbe0c9a7750a588aa6bcd25b2` |
+| `PaymentVoided` | `PaymentVoided(bytes32,uint256)` | `0xcadce8c3acb008e3e1c64ca7f60d22a3c87069183182b7dbb9e4d8cfb3a15842` |
+| `PaymentReclaimed` | `PaymentReclaimed(bytes32,uint256)` | `0x78e1d723d17e13b7f40eeab9bf6dd9148a630bafde4203ab7bb5fca983516d17` |
 
 Make the overlap replacement one database transaction: delete the previously indexed rows in the window, insert the canonical logs returned now, rebuild the payment state they touch, and advance the cursor only if every write succeeds. Key rows on `(blockHash, transactionHash, logIndex)` so retries stay idempotent.
 

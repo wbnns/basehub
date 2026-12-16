@@ -1,13 +1,12 @@
 ## Upstream snapshot
 
-Generated 2026-12-15T04:26:47Z
+Generated 2026-12-16T04:25:02Z
 
-### base/base @ dd2186c
+### base/base @ 713394a
 
 004f2a668dcd1fcc8b1cb833c4b531c0361b221b  docs/guides/GLAMSTERDAM.md
 015af4c0b74dd6b80c96949dcecffc2502619d8a  docs/invariants/rpc.md
 022b3d52a7593c2c91e221efae4e1ab65db5b940  docs/invariants/upgrades.md
-08f25da78a163069cbcf6d6721ccfe4a1cfaa59c  docs/guides/GAS_LIMIT_BILLING.md
 343a393ad0907fd70bdc3c2b3e336c18306e0808  docs/guides/TESTING.md
 345cd477ee20aa62709f5705fe9103b2ede606e8  docs/guides/HOT_PATH_PERFORMANCE_REVIEW.md
 34769af3cc4a1fe902759a6f4340dd74388bedf8  docs/invariants/precompiles.md
@@ -18,18 +17,19 @@ Generated 2026-12-15T04:26:47Z
 719ec14a03bf6299f6caaf4c5679f6d86dd7de7e  docs/invariants/proofs.md
 737828a7b877fa486867cddb5ef19f454ef04093  docs/invariants/txpool.md
 812efba79ca9586dfbddcda2afb183c7c6943e5f  docs/invariants/sequencing.md
+817e2c4975c7f96f02ff45449e30edb9f5267b4f  docs/transaction-events/README.md
 86de2c7490e956825fa954626191199bfdc7206e  docs/guides/DEVNET.md
 8d425bce92d5377c11acada981bdc5ceb512c2a3  docs/invariants/derivation.md
 93199cf162e7da88e27984778450b30f7aaae9e1  docs/invariants/trie.md
 974aa5a440134c14f80f02fb7ee960ec35836351  docs/guides/RELEASE.md
 9cf11410b2e796dc695ccdc56352770c85268638  docs/guides/STANDALONE_PROVING.md
 b319d7026f441c7ebfeead7337fca54b07bcfc41  docs/invariants/block-building.md
+b8edec3b54983b1949cae110ed5607568ca25cbd  docs/guides/GAS_LIMIT_BILLING.md
 ba23e3763582e19e7db025ed401e161076e1cc7b  docs/guides/P2P.md
 c56f7013f0f5f75e3866d936c19399c8c9aabe1d  docs/invariants/engine-sync.md
 cf0b0b3ff1f07eda2d69854fb7c9bc1de867c923  docs/invariants/execution.md
 d00a2a8f0c2c8f9aa91ec2da1688b998adfd81bd  docs/invariants/p2p.md
 d602edf2f488283a016be2a97d6893dfbbdee369  docs/invariants/tx-manager.md
-efdb45533cda27b7ca42f30895fb508d94b8d17f  docs/transaction-events/README.md
 
 ### docs.base.org
 9eea18e8a40ae6b67f721a86ab127ad96e373cbd  base-chain/api-reference/base-api/base_transactionStatus
@@ -73,29 +73,29 @@ cb873a5506ffc464ec5346f42b3a565f4c52713f  base-chain/specs/reference/b20/changel
 0dc88a1935070354181961fc91ff2a234a0e253a  base-chain/specs/reference/b20/changelog/03-denim-b20-token-receiver
 656f29e7bf361e98816de4724c3c8b5dae5f5fc4  base-chain/specs/reference/b20/changelog/03-denim-b20-transfer-executor-enforcement
 ec1973735976ff7b894747ae36916ceaf0cc29c2  base-chain/specs/reference/b20/changelog/03-denim-policyregistry-not-policy
-231ae67e84803723c029074c5bb2326c3b6efc22  build-on-base/accept-payments/authorize-a-payment
-b21f91498d470cfe72869b4a27c79cfd8ceb8afb  build-on-base/accept-payments/batch-high-frequency-payments
-b02dfd6f130687485856f61546eca9c6f6e9b942  build-on-base/accept-payments/call-a-paid-service
-38ea0972593816e1d6636a3d6f41378603ac6b4a  build-on-base/accept-payments/capture-an-authorization
-8ffe0830db05fc24dba0de2a8dce515118baa807  build-on-base/accept-payments/charge-for-an-api
+d222461746119a06eaa844a83af447b4a244b0e1  build-on-base/accept-payments/accept-micropayments
+59916b36b2334f289a176a5b09ffbea5d6a8bf94  build-on-base/accept-payments/authorize-a-payment
+eea609573153685ef3075024844a9f7038d243b3  build-on-base/accept-payments/capture-an-authorization
 afcd36fb739e8903e8142ff2887a942f7bab2e20  build-on-base/accept-payments/charge-on-a-schedule
+84149312b0a27e90ffbc875de4966270834df236  build-on-base/accept-payments/how-micropayments-work
 537fa6f13c56b4c01c2d9045189d5c017445d299  build-on-base/accept-payments/make-a-simple-payment
-25b7eb665d15b733b7c6a39c24bc408e3d83804c  build-on-base/accept-payments/reconcile-payments
-a6196418b7c0e076b0916ee591f8d316aad88b89  build-on-base/accept-payments/refund-a-payment
+b568fd99d3462c11e7da82313e4126de7b269bdc  build-on-base/accept-payments/pay-per-api-request
+55329cca90ac945bc505b93bdf4e440dcd19e4ff  build-on-base/accept-payments/reconcile-payments
+41c1d781951f453d83cb198b1327a83cdbf2ef9c  build-on-base/accept-payments/refund-a-payment
 22bdd5fe0eee069af29a292e23693a287ffc6c8d  build-on-base/accept-payments/request-a-payment
 dc61adba54b36790d48bf12bdba3550c29c8f0ac  build-on-base/accept-payments/send-a-payout
-9e18c42824770c9bb9692e5732a958a5ea3cd3c8  build-on-base/accept-payments/settle-usage-based-payments
 e66aa3285f58601363b92e5525b5a0308750a565  build-on-base/accept-payments/split-a-payment
-fe887c07821f8b757c44692372f9f0db77eb8d98  build-on-base/accept-payments/verify-a-payment
-d6b7ce9b71750a08516b0bca0ecba81d3bc05e07  build-on-base/accept-payments/void-an-authorization
+421349d88f42b3f9dfb97fabd9f79fb2b8457076  build-on-base/accept-payments/verify-a-payment
+2b8ddd6af3cb82889fb943abda6b97a771f99f6e  build-on-base/accept-payments/void-an-authorization
 98539b06ddd3bf364fd00a4b10e87fbf10b96cf5  build-on-base/accept-payments/watch-for-payments
+a949f465a812291adff545f76dcb7c14f7edfad8  build-on-base/accept-payments/withdraw-micropayments
 7c6d202b0ef2a0e044bb086cbf33871613910227  build-on-base/assign-user-attributes
 555b63120ef79e27d535fc6361b13f7cd25662e0  build-on-base/deploy-a-smart-contract
 6ef7e4416bce0255eaab79d3e29d764cf4a78d3d  build-on-base/integrate-defi/integrate-borrowing
 d1df973397060f8cff41990fb12814addc139ad5  build-on-base/integrate-defi/integrate-earn-product
 356d3b1cf41b0d775fbc17cb69e9475c09ecb4b4  build-on-base/integrate-defi/integrate-lending
 5631eb4740cde15ec04ec42a5ee6df4089086fd1  build-on-base/integrate-defi/integrate-trading
-f791839fa7e3ce02107b95fb1a9421dd1cfa657e  build-on-base/integrate-defi/list-tokenized-stocks
+f797febcdc0a3daabe7f0596a07800324df1dd39  build-on-base/integrate-defi/list-tokenized-stocks
 ad5e40344e601aac824f3ea17bf4986ac06f56b4  build-on-base/issue-rwa/announce-a-distribution
 8e16779b5798c90924655f8b19b49de3dda7ed63  build-on-base/issue-rwa/apply-a-multiplier
 f78aef311806756bfe2384a8da5135f78e279195  build-on-base/issue-rwa/create-an-asset-token
@@ -118,7 +118,7 @@ a4d482b1e21ec82f891a29dc3a748391227c1ba6  build-on-base/ledgers/deposit
 301dee06fdd12a486172b319d071955fb999a646  build-on-base/overview
 8be29268488e0e985717d253b5895efce51718ff  build-on-base/run-a-local-devnet
 b4ad509af7b060d2747721b90d8fb420c37cc630  build-on-base/test-on-vibenet
-b5602d2031b3dbdb1189631a576ccaf0c81f6741  get-started/accept-payments
+293e947c9caa6793ebc59e43ff75dca0ffd89d47  get-started/accept-payments
 dd3fd09e3810b4fd336cd84fa25abcbf5509daa8  get-started/base
 fa8b18b27d5b2803a7f3199494c80fd4cc09b03c  get-started/base-batches
 8fd057edbe5a541a2da2a326840106fd293fa8f0  get-started/base-chain
@@ -135,9 +135,9 @@ c1c3d10e7484013bd77e6657c59c1b4a4f71a064  get-started/integrate-defi
 62c14b76bbbd5d8f4498c3fcbfb1dabfa1e55a10  get-started/issue-stablecoins
 816f804164e7bd34771a41ae6e92555fb98e990a  get-started/make-a-transaction
 f0b50e9026da3535fa14bcd68d0ebaadf4f765ee  get-started/private-transactions
-311d07f656623df6dc2d55d50433d9ebf0f02f26  get-started/resources-for-ai-agents
+87728e4e832fc13532723d5971a78349cca76396  get-started/resources-for-ai-agents
 7f38acc263aedb17629d5f7b86b6359c8eefe927  get-started/sdks-and-apis
-c38ca2277056ce72a04bc492194212ca50af8317  index
+a4b407f7766c0b424214696604342fef9d6d1872  index
 c15f4b56f07fd4e52f1628745d756c18fd6b6dd7  sdks/base-anvil
 260db845dd09bfee23de20b878a2747222da8734  sdks/base-earn/api-reference/borrow
 784596370d132f940cc1ed6afecda815b96c88e1  sdks/base-earn/api-reference/claim
@@ -159,11 +159,22 @@ ce53eeedf7f8d9cc5b8b04da165d79b73388cf57  sdks/base-earn/faq
 d1c32b805ff325d113ee5237060223d83c4e589d  sdks/base-earn/lend-example
 7259b8869023e96304685a533226431d717fd93e  sdks/base-earn/morpho-borrow
 007621a10bc8f40a2d0d8812009ebe2b330131ba  sdks/base-earn/overview
+eca8e1faf0823280951a0530da366f95f1e1cc34  sdks/base-micropayments/api-reference/get-account
+e12f21e1be0d2ba1c9c446f140fe9cbb7e91e035  sdks/base-micropayments/api-reference/get-current-epoch
+8fb21bb9e4e8cf6ba533d15b6f4fe74ffb45b4f0  sdks/base-micropayments/api-reference/get-deployment
+ebec8fcc66e2bd15ad1e700bf56d79e77155af34  sdks/base-micropayments/api-reference/get-payout
+493859e234a6d1124f04fd9eb9bf5340afb24361  sdks/base-micropayments/api-reference/get-withdrawal
+7b4c595e9d0bcec1605647444506d3eb7f3719d9  sdks/base-micropayments/api-reference/prepare-payment
+55c3a5b7e6938906e7cdd9e603823a7b00b44c3e  sdks/base-micropayments/api-reference/request-withdrawal
+d7c4cc7cd17a2629133270967ab674a0bb68781a  sdks/base-micropayments/api-reference/send-payment
+557caad66e738c93917dc82b404802aa63b537ac  sdks/base-micropayments/api-reference/verify-receipt
+cc8e52aa6c52cfad9f2e8669fd2a4bacec36b151  sdks/base-micropayments/errors
+dc01429c0830e4f4ce0efb91ea238ca3ee57f19a  sdks/base-micropayments/overview
 41be7044a98d842b817006f8d39f62a66baac4f9  sdks/base-verify/overview
-0b37ddca656938246f1085f1f4d97487a8013ea7  sdks/base-verify/verify-social-accounts
+68a34345458176c1ef440c59bad2fb3e947516ce  sdks/base-verify/verify-social-accounts
 a114aca405439f604cc533a2ca291e94e8a21f4e  sdks/base-verify/verify-users-onchain
 73abf9f78f73fc6c8999db0d0f4d2fd2fef83dd3  sdks/migrated-products
-d0d6b476a5369a83060ff6b2b4ea74e9c077eb69  sdks/overview
+466f02d184311a5b05892c96835b04fb8902fb2f  sdks/overview
 bad6fd1526dac2fbbde20bbfce510ea5c4333e49  sdks/tokenized-stocks/api-reference/get-corporate-action
 3c99696cf0ed8d81299606ee0fc424aa4a3a3495  sdks/tokenized-stocks/api-reference/get-token-icon
 27c5565697005238bc368f0260ea5ca6605f7292  sdks/tokenized-stocks/api-reference/get-token-metadata
@@ -327,9 +338,9 @@ d6d7b3b20514efcd9756a84a44fd88894cc7a762  specifications/builder-codes/for-app-d
 090514a1588e0453aff272fe6c60f1eb80f0a590  specifications/builder-codes/for-wallet-developers
 381f4199bd57c462667a0aef823ca52845a28984  specifications/builder-codes/overview
 c21a39a5a01dbf9fb5995782000219d5153d8ec9  specifications/node-operators/performance-tuning
-151db48a85eb6f8775993963c4052752b1a584ec  specifications/node-operators/run-a-node
-69e48a56dc376037a20e69048b6ffa3a8927c6ab  specifications/node-operators/snapshots
-f0f39f0fdf69d2ab0ca8649837d2d112d54c950f  specifications/node-operators/troubleshooting
+4bf3a861342e9eeafc9a9d55256383408086977c  specifications/node-operators/run-a-node
+c9d66fd110a691e7628eeefaad75e959d8572112  specifications/node-operators/snapshots
+05507d7acaa51eb563eb8ad592a37ea379c976b8  specifications/node-operators/troubleshooting
 4051e3962e26efdc3fb1dc6ee48bc3ded77e6d1e  specifications/overview
 108d1f4ba1fea9c6863067468e05bee8777ca877  specifications/reference/base-contracts
 d3021d2cddbb37f6e79aa76db198a4187af0baea  specifications/reference/configuration
@@ -338,7 +349,7 @@ aeeab82ec16e2f5857f327f2c15510ceea2c3a48  specifications/security/avoid-maliciou
 87c33ecf88690dc85c3b86fc1af07d25513d963e  specifications/security/reliability-and-liveness
 448503ccda04a341aae8e48499d33bf84046d9de  specifications/security/report-a-vulnerability
 db87c306dc00e84ebff1da637e6cb480518266f2  specifications/security/security-council-for-base
-d7b8a882b30dcd4b0c8fb678fe17c1968afbcc37  specifications/transactions/network-fees
+315f06644d16b4307d4b28de674b68ac3f62a384  specifications/transactions/network-fees
 cdefc122e47caeda7b575d9615190fbd9827a7cf  specifications/transactions/throughput-and-limits
 36e812b3b34c803adb5b534b905c41a889b46967  specifications/transactions/transaction-finality
 22d62942aeea93d05331b7ec13f9f9426f9da1d1  specifications/transactions/transaction-ordering
@@ -365,7 +376,7 @@ d6983063aa0511ed4d2098a5abea8c0edb778b24  upgrades/ecotone/derivation
 fcd5310eb70be2448c09bacce02ec40c44d196c4  upgrades/ecotone/overview
 bc4d1b0f9c4c671adee18f905bc57815b85be0e9  upgrades/everest/overview
 dda04a5708a931bc0737b478af0d543526453f58  upgrades/fjord/derivation
-9f848a4bcc1c8019dd6e2ef27476d46ac80d7657  upgrades/fjord/exec-engine
+5c5e92005cdf3e148602c18d2bceb7398eec5652  upgrades/fjord/exec-engine
 26b8becc128f6a973a3467c65ab55b583bc95db9  upgrades/fjord/overview
 cd0352a7fce7ed97336fee3894f49adea1b92c3a  upgrades/fjord/predeploys
 70fca740792eb4ccb4f0de72f491dbdf7eae4398  upgrades/granite/derivation
@@ -376,7 +387,7 @@ cd0352a7fce7ed97336fee3894f49adea1b92c3a  upgrades/fjord/predeploys
 0a91630f42d3aba50aa331fcd3ea173c1d59861f  upgrades/holocene/overview
 9a6f6063bc81d155c641b5fb23ac039a5e73d4c2  upgrades/holocene/system-config
 f37b24bbc65f338c6fdc2bb5f437ebb2ab7929ac  upgrades/isthmus/derivation
-b9075bfcf75f3af68f8951da0db6f3c9f28d7aa4  upgrades/isthmus/exec-engine
+b4482f57df2366ecd5e924b0c58515e1f556ebb5  upgrades/isthmus/exec-engine
 1bf3b135dfe4d3a90413113c4f454429fc96d7a5  upgrades/isthmus/l1-attributes
 ccfe37f74a7033cb91083b68d7f91f99a59c656b  upgrades/isthmus/overview
 ac4b0285762087b82377b8164c7e80de3585f82c  upgrades/isthmus/predeploys

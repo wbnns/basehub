@@ -67,7 +67,7 @@ The unified `base` binary did not register these defaults until recently. On an 
 
    The sizes are rough Base Mainnet numbers, and they only go up. [chain.base.org/snapshots](https://chain.base.org/snapshots) shows the current figures.
 
-   These three presets are just the ready-made defaults published at [chain.base.org/snapshots](https://chain.base.org/snapshots). If none of them matches your retention needs, you can still supply custom pruning flags through the [`RETH_PRUNING_ARGS` variable](https://github.com/base/base/blob/main/.env.mainnet#L34) in `.env.mainnet` (or `.env.sepolia`) — but to do so you must pull the archival snapshot first and then apply your own pruning arguments on top of it.
+   These three presets are just the ready-made defaults published at [chain.base.org/snapshots](https://chain.base.org/snapshots). If none of them matches your retention needs, you can still supply custom pruning flags through the [`RETH_PRUNING_ARGS` variable](https://github.com/base/base/blob/v1.7.0/.env.mainnet#L38) in `.env.mainnet` (or `.env.sepolia`) — but to do so you must pull the archival snapshot first and then apply your own pruning arguments on top of it.
 
    <Aside type="note">
    Confirm you have room on disk for both the download itself and its unpacked contents — extraction produces significantly more data than the snapshot you pulled.
@@ -101,8 +101,15 @@ The unified `base` binary did not register these defaults until recently. On an 
 
    ```bash
    cd ..
+
+   # Pull the published image
+   docker compose up
+
+   # Or compile the base/base tree locally
    docker compose up --build
    ```
+
+   Plain `docker compose up` runs the prebuilt image. Add `--build` only if you want to compile the `base/base` source tree on your own machine.
 
    The node should pick up syncing from the last block recorded in the snapshot.
 

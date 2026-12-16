@@ -118,6 +118,17 @@ Delete these settings from your node configuration if they are still there:
 
 They are ignored today. base/base v1.7.0 stops reading `RETH_FB_WEBSOCKET_URL` and removes the three flags, so a node that still passes any of them fails to start after that upgrade. Requests with the `"pending"` block tag still work, but they now resolve to the latest canonical block. [Migrate to 200ms Blocks](/flashblocks/migrate-to-200ms-blocks/) lists the replacement for each Flashblocks feature.
 
+## Tracing Transactions and Blocks
+
+Point tracing calls at the execution client (`base-reth-node`). The consensus client does not handle them, and the [public Base endpoints](/introduction/connecting-to-base/) expose neither the `debug` nor the `trace` namespace, so tracing needs a node of your own.
+
+- **`debug`:** [`debug_traceTransaction`](/api-reference/debug/debug_tracetransaction/) traces a transaction that is already mined. [`debug_traceBlockByHash`](/api-reference/debug/debug_traceblockbyhash/) and [`debug_traceBlockByNumber`](/api-reference/debug/debug_traceblockbynumber/) trace a whole mined block, and `debug_traceCall` simulates a call. The stock Docker Compose setup already turns `debug` on for both HTTP and WebSocket. The [Debug API source](https://github.com/base/reth/blob/2b20e42de9c42b51ea0fb56599fda3c2f22640ef/crates/rpc/rpc-api/src/debug.rs) lists the remaining methods.
+- **`trace`:** `trace_transaction` and `trace_block` inspect execution, `trace_call` and `trace_callMany` simulate calls, and `trace_filter` searches across traces. The [Trace API source](https://github.com/base/reth/blob/2b20e42de9c42b51ea0fb56599fda3c2f22640ef/crates/rpc/rpc-api/src/trace.rs) has the complete list. This namespace is off in the stock setup.
+
+To turn a namespace on when you launch `base-reth-node` yourself, pair `--http` with `--http.api` (or `--ws` with `--ws.api`) and add `debug`, `trace` or both to that comma-separated list, keeping whatever namespaces you already serve. Under Docker Compose, edit the same lists in the [execution entrypoint](https://github.com/base/base/blob/v1.7.0/etc/scripts/node/execution-entrypoint#L72-L81), then rebuild with `docker compose up --build`. Do not expose tracing endpoints publicly.
+
+Replaying an older transaction needs the historical state of its block. If that block falls outside your node's pruning window, start from an [archive snapshot](/node-operations/snapshots/).
+
 ## Historical Proofs RPCs
 
 Serving `eth_getProof`, `debug_executionWitness`, and `debug_executePayload` at scale requires the historical proofs execution extension (ExEx), which maintains a dedicated database of the state those methods need. That database can grow by hundreds of gigabytes and wants a host with strong I/O, so enable it only if you actually need these endpoints — most operators do not.

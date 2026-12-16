@@ -1,0 +1,263 @@
+---
+title: Base Micropayments API
+description: Reference for Base Micropayments on Base Sepolia — the x402 clearing flow, the nine operator routes, fees and limits, the settlement contract, buyer and seller setup with @x402/base, withdrawals, and error codes.
+sources:
+- docs.base.org:sdks/base-micropayments/overview
+- docs.base.org:sdks/base-micropayments/errors
+- docs.base.org:sdks/base-micropayments/api-reference/get-deployment
+- docs.base.org:sdks/base-micropayments/api-reference/get-current-epoch
+- docs.base.org:sdks/base-micropayments/api-reference/get-account
+- docs.base.org:sdks/base-micropayments/api-reference/prepare-payment
+- docs.base.org:sdks/base-micropayments/api-reference/send-payment
+- docs.base.org:sdks/base-micropayments/api-reference/verify-receipt
+- docs.base.org:sdks/base-micropayments/api-reference/request-withdrawal
+- docs.base.org:sdks/base-micropayments/api-reference/get-withdrawal
+- docs.base.org:sdks/base-micropayments/api-reference/get-payout
+- docs.base.org:build-on-base/accept-payments/how-micropayments-work
+- docs.base.org:build-on-base/accept-payments/pay-per-api-request
+- docs.base.org:build-on-base/accept-payments/accept-micropayments
+- docs.base.org:build-on-base/accept-payments/withdraw-micropayments
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Base Micropayments is a way to charge for individual API calls in USDC at prices as small as 0.000001 USDC, without putting a transaction onchain for each call. It is built on the [x402 `clearing` scheme](https://docs.x402.org/schemes/clearing): a buyer tops up one shared deposit, an operator confirms each payment offchain, and Base nets everyone's balances onchain once every 60 seconds.
+
+<Aside type="caution">
+Base Micropayments is a **Base Sepolia testnet** service (`eip155:84532`) that uses Circle test USDC. For x402 payments on Base Mainnet today (`exact`, `upto`, and `batch-settlement`), use the [CDP x402 documentation](https://docs.cdp.coinbase.com/x402/welcome) and the [CDP x402 Facilitator](https://docs.cdp.coinbase.com/x402/seller/facilitator). See [Accept Payments](/integration-guides/accept-payments/#paying-for-apis-with-x402) for those schemes.
+</Aside>
+
+## Why use it
+
+- **Prices below a cent.** The smallest price is one atomic unit (0.000001 USDC). The buyer pays a 1% network fee on top, bounded between 0.000001 and 0.0001 USDC.
+- **A single deposit for every seller.** The buyer deposits at least 1 USDC once and can then pay any seller, with no per-seller payment channel to open.
+- **Fast confirmation, onchain settlement.** The operator acknowledges each payment right away; netted balances for each epoch settle on Base every 60 seconds.
+- **Sellers keep the whole price.** The advertised amount lands at the seller's externally owned account (EOA), and the seller never has to deposit anything.
+- **Ordinary x402 middleware.** [`@x402/base`](https://www.npmjs.com/package/@x402/base) plugs into `@x402/fetch` on the buyer side and `@x402/express` on the seller side.
+
+Most integrations go through `@x402/base` and the CDP x402 Facilitator. Call the operator routes below directly only if you need to read deployment or account state, manage withdrawals by hand, or build a custom client.
+
+## How a payment flows
+
+1. **Deposit.** The buyer approves USDC and deposits at least 1 USDC into the settlement contract on Base Sepolia.
+2. **Challenge.** An unpaid request comes back as HTTP `402` with a base64-encoded `PAYMENT-REQUIRED` header that names `scheme: "clearing"`, the price, the network, and the seller's address.
+3. **Pay and settle.** The buyer signs and retries. The seller's server settles at once through the CDP x402 Facilitator (`POST /settle`), and only then returns HTTP `200 OK`.
+4. **Net and withdraw.** At the end of each 60-second epoch, Base posts the netted balances onchain. A seller can then withdraw settled USDC to its EOA.
+
+<Aside type="danger">
+Settle with `POST /settle` before you serve the response. Do not rely on `/verify` alone: it only checks the payload's syntax offline and does not confirm the buyer's balance or catch replays.
+</Aside>
+
+## Base Sepolia deployment
+
+| Resource | Value |
+|---|---|
+| Network | Base Sepolia (`eip155:84532`) |
+| Operator API | `https://sepolia.micropayments.base.org` |
+| Deployment discovery | `GET https://sepolia.micropayments.base.org/v1/deployment` |
+| USDC token | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| OpenAPI 3.1 spec | `https://sepolia.micropayments.base.org/v1/openapi.json` |
+| Ops and validator docs | `https://sepolia.micropayments.base.org/docs/api.md` |
+| Demo seller | `https://sepolia.micropayments.base.org/demo/x402/quote` |
+| Explorer | `https://sepolia.micropayments.base.org/explorer` |
+| Base Sepolia RPC | `https://sepolia.base.org` |
+
+Do not hardcode the settlement contract address, the salt, the operator signer, or the fee account. Read them at runtime from `GET /v1/deployment`.
+
+## Endpoints
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/deployment` | Returns the chain ID, settlement contract, salt, asset, operator, and fee account. |
+| `GET /v1/epochs/current` | Returns the open epoch number and the fee rule in force. |
+| `GET /v1/accounts/{address}` | Returns an account's spendable balance, received credits, and open-epoch state. |
+| `POST /v1/payments:prepare` | Builds the EIP-712 typed data for both the open and the next epoch, plus the quoted fee credit, ready to sign. |
+| `POST /v1/payments` | Accepts a signed dual-epoch payment and returns countersigned receipts. |
+| `POST /v1/receipts:verify` | Checks an `entryReceipt` statelessly, for sellers that call the API directly. |
+| `POST /v1/withdrawals` | Accepts a signed EIP-712 withdrawal request for the open epoch. |
+| `GET /v1/withdrawals/{id}` | Reports a withdrawal's status; poll it until it reads `ready`. |
+| `GET /v1/epochs/{epoch}/payouts/{address}` | Returns the `epoch` and `proof` to pass to `withdrawPayout` onchain. |
+
+None of the public routes needs an API key, and on testnet all balances and payments are public. Two naming conventions apply: the operator routes use `camelCase` fields and express amounts as decimal strings of atomic USDC (`1000` is 0.001 USDC), while the payout proof route uses `snake_case` fields and JSON numbers.
+
+A few route-level details:
+
+- **Prepare** adds the network fee credit for you, so send only the `amount` the seller is asking for. It returns `typedData` for the open epoch and `next.typedData` for the following one, and you sign both before calling `POST /v1/payments`.
+- **Send** takes `typedData.message` from the prepare response as `payerState`, together with both signatures, the prepared credits, and `latest`.
+- **Verify receipt** must get `recipient` from your own configuration, never from the incoming request. The route keeps no state, so a seller using it directly must remember the highest verified `cumulative` for each `(sender, epoch)` pair. Sellers on `@x402/base/clearing/server` with the CDP facilitator never need to call it.
+
+```bash
+curl https://sepolia.micropayments.base.org/v1/epochs/current
+
+curl -X POST https://sepolia.micropayments.base.org/v1/receipts:verify \
+  -H "Content-Type: application/json" \
+  -d '{"receipt": "<receipt-hex>", "recipient": "<seller-address>"}'
+```
+
+## Fees and limits
+
+| Limit | Base Sepolia value | What happens past it |
+|---|---|---|
+| Minimum price | `0.000001 USDC` (1 atomic unit) | One USDC is `1,000,000` atomic units. |
+| Network fee | 1% per seller credit, `0.000001` to `0.0001 USDC` | The buyer pays it on top of the price. |
+| Minimum deposit | 1 USDC | The deposit reverts with `DepositBelowMinimum`. |
+| Sellers per buyer per epoch | 63 (64 credits counting the fee account) | `422 invalid_credits`; pay the rest in the next epoch. |
+| Withdrawals | 1 per account per epoch | `409 withdrawal_pending`; try again next epoch. |
+| Epoch length | 60 seconds | Received USDC moves from `open.received` to `open.spendable` when the epoch closes. |
+
+## Settlement contract
+
+Onchain calls go to the `settlement` address that `GET /v1/deployment` returns:
+
+| Function | Purpose |
+|---|---|
+| `deposit(uint64 amount)` | Deposits at least `1000000` atomic units (1 USDC), after an ERC-20 `approve`. |
+| `withdrawPayout(uint64 epoch, bytes proof)` | Claims a ready payout, using the `epoch` and `proof` from the payout route. |
+
+## Buying: pay per request
+
+The buyer needs Node.js 22 or newer, a Base Sepolia wallet holding at least 1 test USDC (from the [Circle Faucet](https://faucet.circle.com)), and a little Base Sepolia ETH (from the [CDP Faucet](https://portal.cdp.coinbase.com/onchain-tools/faucet)). The ETH only pays for the one-time approval and deposit; individual purchases cost no gas. No CDP API key is needed to buy.
+
+```bash
+npm install @x402/base @x402/core @x402/fetch viem && npm install -D tsx
+```
+
+Register `ClearingEvmScheme` with an x402 client, cap what any single payment can cost, and wrap `fetch`. The pattern from the upstream quickstart deposits only when the spendable balance cannot cover the price **and** the buyer fee:
+
+```typescript
+import { x402Client } from "@x402/core/client";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { privateKeyToAccount } from "viem/accounts";
+import { ClearingEvmScheme } from "@x402/base/clearing/client";
+
+const network = "eip155:84532";
+const clearing = new ClearingEvmScheme(privateKeyToAccount(key));
+let before = BigInt((await clearing.getAccount(network)).spendable);
+if (before < price + fee) {
+  await clearing.deposit(network, "$1");
+  before = BigInt((await clearing.getAccount(network)).spendable);
+}
+
+const client = new x402Client()
+  .setSpendControls({ maxAmountPerPayment: "$0.000101" })
+  .register(network, clearing);
+const res = await wrapFetchWithPayment(fetch, client)(url);
+```
+
+The hosted demo at `https://sepolia.micropayments.base.org/demo/x402/quote?symbol=NVDA` sells a historical NVDA close for `100` atomic units plus a `1`-unit fee, so a fresh 1 USDC deposit drops to `999899` spendable after one purchase. Use the `/demo/x402/quote` route with the SDK; the separate `/demo/quote` route expects a direct `X-Payment-Receipt` header instead. The first deposit can take one to two minutes. After a payment, check `clearing.stats()` (`paid` and `receiptErrors`) and the balance change before retrying, so a failed-looking request is not paid twice.
+
+<Aside type="caution">
+Keep wallet keys in `.env.*` files that never reach version control, and use only throwaway wallets with no real funds for this testnet flow.
+</Aside>
+
+## Selling: accept micropayments
+
+A seller needs its own EOA (separate from any buyer) and a Secret API key from the [CDP Portal](https://portal.cdp.coinbase.com). The server process only needs `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`, and the receiving address `PAY_TO`; neither wallet's private key belongs there.
+
+```bash
+npm install @x402/express @coinbase/x402 express
+```
+
+Calling `new ClearingEvmScheme()` on the server fetches and pins `GET /v1/deployment` from `https://sepolia.micropayments.base.org`. Register it on an `x402ResourceServer` backed by the CDP facilitator, then protect a route with `scheme: "clearing"`:
+
+```typescript
+import { facilitator } from "@coinbase/x402";
+import { HTTPFacilitatorClient } from "@x402/core/server";
+import { paymentMiddleware, x402ResourceServer } from "@x402/express";
+import { ClearingEvmScheme } from "@x402/base/clearing/server";
+
+const network = "eip155:84532" as const;
+const facilitatorClient = new HTTPFacilitatorClient(facilitator);
+const resourceServer = new x402ResourceServer(facilitatorClient).register(network, new ClearingEvmScheme());
+
+app.use(
+  paymentMiddleware(
+    {
+      "GET /quote": {
+        accepts: [{ scheme: "clearing", price: "$0.001", network, payTo }],
+        description: "Daily closing price quote",
+        mimeType: "application/json",
+      },
+    },
+    resourceServer,
+  ),
+);
+```
+
+At a `0.001 USDC` price the seller earns `1000` atomic units and, with the current `10`-unit fee, the buyer spends `1010`.
+
+## Withdrawing earnings
+
+The seller address needs a little Base Sepolia ETH to pay for the onchain claim, or a separate gas-funded `walletClient` can submit it; either way the USDC goes to the seller. New earnings sit in `open.received` until the epoch settles (normally within a minute) and then show up in `open.spendable`. Once the balance covers the amount, `clearing.withdraw` handles the rest: it signs the request, waits for the next settlement, fetches the payout proof, and sends `withdrawPayout` onchain.
+
+```typescript
+const clearing = new ClearingEvmScheme(seller);
+const { spendable } = await clearing.getAccount("eip155:84532");
+const result = await clearing.withdraw("eip155:84532", 1_000n);
+console.log(result.released, result.claimTxHash);
+```
+
+Each account gets one withdrawal per epoch. If you already submitted one, read its status with `GET /v1/withdrawals/{id}` before trying again, or the operator answers `409 withdrawal_pending`.
+
+## Errors
+
+Operator refusals carry a JSON body with `error.code` and the header `x-micropayments-refusal: true`. Branch on `error.code`. Refusals that can be retried include a `Retry-After` header in seconds.
+
+### x402 settle errors
+
+| `errorReason` | Meaning | What the seller should do |
+|---|---|---|
+| `duplicate_settlement` | This payload was already settled for an earlier request | Answer `402` and do not serve. |
+| `settlement_pending` | The operator has not finished confirming | Retry `/settle` once with the same payload, then answer `402` with `PAYMENT-RESPONSE`. |
+| `invalid_payload` | Signature, domain, or requirement check failed | Answer `402` so the buyer signs a fresh payment. |
+| `insufficient_funds` | The buyer's spendable balance is below price plus fee | Answer `402`. |
+| `unknown_error` | Transient failure at the facilitator or operator | Answer `402` so the buyer reconciles before retrying. |
+
+### Operator refusal codes
+
+| Code | HTTP | Meaning | What to do |
+|---|---|---|---|
+| `invalid_parameter`, `malformed_request` | `400` | Bad URL parameter, JSON, or field | Fix the URL or body. |
+| `invalid_idempotency_key` | `400` | Header invalid or repeated | Send 1 to 255 printable ASCII characters (`!` to `~`). |
+| `unknown_withdrawal` | `404` | No withdrawal has that `id` | Check the ID. |
+| `wrong_epoch` | `409` | The request targets an expired or future epoch | Prepare and sign again for the open epoch. |
+| `stale_state` | `409` | Another payment from the same payer got there first | Prepare and sign again from the latest state. |
+| `idempotency_key_mismatch` | `409` | The resent payload matches a different key | Treat it as another request's payment. |
+| `fee_mismatch` | `409` | The fee credit does not match the active rule | Read `GET /v1/epochs/current` again and re-sign. |
+| `operator_halted` | `409` | The settlement contract is halted | Stop paying and claim the balance onchain. |
+| `withdrawal_pending` | `409` | The account already withdrew this epoch | Wait for the next epoch. |
+| `insufficient_spendable` | `422` | Payment plus fee is more than `open.spendable` | Deposit more or pay less. |
+| `invalid_signature` | `422` | The EIP-712 signature or commitment failed | Check the domain (`chainId`, `settlement`, `salt`) and the key. |
+| `invalid_credits` | `422` | Credits are empty, unsorted, zero, self-paying, or more than 64 | Fix the credits or spread them over epochs. |
+| `fee_required` | `422` | The required fee credit is missing | Add the fee credit for `feeAccount` and re-sign. |
+| `invalid_withdrawal` | `422` | Bad withdrawal signature, deployment, or amount | Fix and re-sign the withdrawal. |
+| `epoch_limit_reached` | `429` | The open epoch hit its payer cap | Wait for `Retry-After` and prepare for the next epoch. |
+| `busy`, `paused`, `storage_unavailable`, `control_lost` | `503` | Transient operator, queue, or storage trouble | Wait for `Retry-After`, then resend the identical request with the same `Idempotency-Key`. |
+| `withdrawals_full` | `503` | The open epoch already has 1,024 withdrawals | Sign again in the next epoch. |
+
+### Payout proof errors
+
+The payout route answers with validator `404` errors that do **not** carry `x-micropayments-refusal`:
+
+| Code | HTTP | Meaning | What to do |
+|---|---|---|---|
+| `unknown_epoch` | `404` | The proof for `epoch` is not published yet | Poll again every 2 seconds. |
+| `no_payout` | `404` | That account has no payout in that epoch | Check the withdrawal's `epoch` and `account`. |
+
+### Settlement contract reverts
+
+| Error | Selector | Meaning |
+|---|---|---|
+| `DepositBelowMinimum` | `0xc24b1b61` | The deposit is under 1 USDC (`minimumDeposit()`). |
+| `DepositQueueFull` | `0x4bdeb5a2` | The deposit queue is full; retry after the next close. |
+| `Malformed` | `0x07b6ad3f` | The payout `proof` bytes could not be decoded. |
+| `InvalidProof` | `0x09bde339` | The proof did not verify; pass the `epoch` from the payout JSON body. |
+| `NotPosted` | `0xb4f45de3` | The target epoch is not settled onchain yet. |
+| `AlreadyPaid` | `0xd70a0e30` | The payout was already claimed. |
+
+## Further reading
+
+- [`@x402/base` README](https://github.com/x402-foundation/x402/blob/main/typescript/packages/mechanisms/base/README.md) — installing and configuring the client and server.
+- [x402 clearing guide](https://docs.x402.org/schemes/clearing) — a payment traced from the first `402` to a verified receipt.
+- [Clearing scheme specification](https://github.com/x402-foundation/x402/blob/main/specs/schemes/clearing/scheme_clearing.md) — the protocol rules for a custom integration.
+- [Runnable TypeScript examples](https://github.com/x402-foundation/x402/tree/main/examples/typescript/clients/clearing) — a complete buyer and ledger scripts.
