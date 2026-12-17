@@ -2,6 +2,7 @@
 title: Network Fees
 description: How Base fees are split between L2 execution and L1 data, plus the minimum base fee, EIP-1559 parameters, and the GasPriceOracle.
 sources:
+- docs.base.org:upgrades/fjord/exec-engine
 - base/docs:docs/base-chain/network-information/network-fees.mdx
 - docs.base.org:specifications/transactions/network-fees
 ---
@@ -80,14 +81,14 @@ The **GasPriceOracle** predeploy at `0x420000000000000000000000000000000000000F`
 
 | Method | Returns |
 | ------ | ------- |
-| `getL1Fee(bytes)` | Exact L1 fee for a fully serialized (RLP-encoded) transaction |
-| `getL1FeeUpperBound(uint256 txSize)` | Upper-bound L1 fee estimated from approximate transaction byte length |
+| `getL1Fee(bytes)` | Estimated L1 fee for an unsigned RLP-encoded transaction (it adds `68` to the FastLZ-compressed length to allow for the signature) |
+| `getL1FeeUpperBound(uint256 txSize)` | Upper-bound L1 fee from the uncompressed byte length of an unsigned transaction (it adds `68` before it applies the upper bound) |
 | `l1BaseFee()` | Current Ethereum L1 base fee as observed by Base |
 | `blobBaseFee()` | Current EIP-4844 blob base fee |
 | `baseFeeScalar()` | Scalar applied to the L1 base fee component |
 | `blobBaseFeeScalar()` | Scalar applied to the blob base fee component |
 
-Use `getL1FeeUpperBound` for a quick estimate before the transaction is fully built. Use `getL1Fee` with the complete serialized transaction for an exact pre-sign value.
+Use `getL1FeeUpperBound` when a cheap ceiling from the raw byte length is enough. Use `getL1Fee` with the unsigned RLP-encoded transaction for a closer estimate before you sign. Neither one gives the exact fee charged at inclusion, because the execution engine compresses the final signed transaction bytes, not the unsigned ones.
 
 ## How the L1 fee reaches you
 
@@ -100,6 +101,63 @@ The amount is a formula-based estimate. It is not your share of the real cost of
 - The operator-set `baseFeeScalar` and `blobBaseFeeScalar`
 
 The exact math is the [Fjord L1 fee formula](https://docs.base.org/upgrades/fjord/exec-engine#fees). Since every input is either an Ethereum fee or your own transaction size, the L1 fee moves with Ethereum, not with how busy Base is. The receipt shows what was charged in `l1Fee`, together with `l1GasPrice`, `l1GasUsed`, `l1BaseFeeScalar`, and `l1BlobBaseFeeScalar`.
+
+### L1 data fee formula
+
+Base still uses the Fjord FastLZ formula for the L1 data fee. Isthmus and Jovian did not change it. You can reproduce it offline with integer math only, no floating point:
+
+```text
+// 0. Deposits (type byte 0x7e) pay nothing
+if rawTx[0] == 0x7e:
+  l1Fee       = 0
+  operatorFee = 0
+  return
+
+// 1. FastLZ length of the full signed EIP-2718 bytes (no +68)
+fastlzSize = FlzCompressLen(rawTx)
+
+// 2. Estimated DA size, scaled by 1e6
+estimatedSizeScaled = max(100_000_000, -42_585_600 + 836_500 * fastlzSize)
+
+// 3. Weighted L1 price per byte, scaled by 1e6
+l1FeeScaled = l1BaseFeeScalar * l1BaseFee * 16 + l1BlobBaseFeeScalar * l1BlobBaseFee
+
+// 4. Fee in wei: multiply first, then floor-divide once
+l1Fee = (estimatedSizeScaled * l1FeeScaled) // 1_000_000_000_000
+```
+
+| Input | Value or rule |
+| --- | --- |
+| `intercept` | `-42_585_600` (signed `int32`, scaled by `1e6`) |
+| `fastlzCoef` | `836_500` (`uint32`, scaled by `1e6`) |
+| `minTransactionSize` | `100` bytes, so the floor is `minTransactionSize * 1e6 = 100_000_000`. Every `fastlzSize <= 170` lands on this floor. |
+| Calldata multiplier | `16`, applied to `l1BaseFeeScalar * l1BaseFee` only, never to the blob term |
+| Divisor | `1_000_000_000_000` (`1e12`), used once at the very end with floor division. Do not divide `estimatedSizeScaled` by `1e6` early. |
+| `+68` | Not part of this formula. Compress the signed bytes as they are. Only the `GasPriceOracle` helpers add `68`, because they take unsigned input. |
+
+Step 2 goes negative when `fastlzSize < 51`. In `uint256` math that underflows, so either use signed big integers (`int256`, `BigInt`) or clamp any `fastlzSize <= 170` to `100_000_000` before you subtract. Your `fastlzSize` must equal what `op-geth`'s [`FlzCompressLen`](https://github.com/ethereum-optimism/op-geth/blob/optimism/core/types/rollup_cost.go) returns. The [Fjord FastLZ spec](https://docs.base.org/upgrades/fjord/exec-engine#fastlz-implementation) has the reference algorithm and test vectors.
+
+A worked example, with `l1BaseFee = 10_000_000_000` (10 gwei), `l1BaseFeeScalar = 1_368`, `l1BlobBaseFee = 1` and `l1BlobBaseFeeScalar = 810_949`:
+
+```text
+l1FeeScaled = 1_368 * 10_000_000_000 * 16 + 810_949 * 1
+            = 218_880_000_810_949
+
+fastlzSize = 200 (above the floor):
+  estimatedSizeScaled = max(100_000_000, 124_714_400) = 124_714_400
+  l1Fee = (124_714_400 * 218_880_000_810_949) // 1_000_000_000_000
+        = 27_297_487_973 wei
+
+fastlzSize = 100 (clamped to the floor):
+  estimatedSizeScaled = max(100_000_000, 41_064_400) = 100_000_000
+  l1Fee = (100_000_000 * 218_880_000_810_949) // 1_000_000_000_000
+        = 21_888_000_081 wei
+
+Deposit (rawTx[0] == 0x7e):
+  l1Fee = 0, operatorFee = 0
+```
+
+The operator fee follows its own formula. Deposits always pay `0`. For other transactions since Jovian, `operatorFee = gasUsed * operatorFeeScalar * 100 + operatorFeeConstant` (see [Jovian](/specifications/jovian-exec-engine/#operator-fee)). Before Jovian, Isthmus used `operatorFee = (gasUsed * operatorFeeScalar) // 1_000_000 + operatorFeeConstant`.
 
 ## Where fees go
 
@@ -124,7 +182,7 @@ totalFee = gasUsed * (baseFee + priorityFee) + l1Fee + operatorFee
 
 1. Get `gasUsed` from [`eth_estimateGas`](/api-reference/eth/eth_estimategas/).
 2. Take the base fee from the latest block, and a priority fee from [`eth_maxPriorityFeePerGas`](/api-reference/eth/eth_maxpriorityfeepergas/).
-3. Pass the serialized transaction to `getL1Fee` on the `GasPriceOracle` for `l1Fee`.
+3. Pass the unsigned RLP-encoded transaction to `getL1Fee` on the `GasPriceOracle` to estimate `l1Fee`.
 4. Call `getOperatorFee(gasUsed)` on the `GasPriceOracle` for `operatorFee`. It is zero while the operator fee parameters are zero.
 
 That formula is for ordinary L2 transactions, so look at the transaction type before you run the estimators. A [deposit transaction](/network/bridging-and-withdrawals/) (`0x7e`) owes no L1 data fee and no operator fee on Base, whatever the block's fee parameters say, because its L2 gas was already bought on L1. The exemption belongs to the deposit itself: a later L2 transfer of the deposited funds pays the normal fees.

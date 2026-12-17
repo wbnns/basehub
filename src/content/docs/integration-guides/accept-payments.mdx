@@ -2,6 +2,9 @@
 title: Accept Payments
 description: The onchain payment lifecycle on Base — direct USDC and B20 checkout, the Commerce Payments Protocol for charge, authorize, capture, void, and refund, x402 for APIs and agents, payouts, and reconciliation.
 sources:
+- docs.base.org:build-on-base/accept-payments/authorize-a-payment
+- docs.base.org:build-on-base/accept-payments/capture-an-authorization
+- docs.base.org:build-on-base/accept-payments/refund-a-payment
 - docs.base.org:build-on-base/accept-payments/how-micropayments-work
 - docs.base.org:build-on-base/accept-payments/accept-micropayments
 - base/docs:docs/build-on-base/accept-payments/make-a-simple-payment.mdx
@@ -387,6 +390,35 @@ To filter logs by event, match `topics[0]` against the values below. `paymentInf
 | `PaymentRefunded` | `PaymentRefunded(bytes32,uint256,address)` | `0x1bf415371b303ca6b8bbb4ce479b177cba5ad15dbe0c9a7750a588aa6bcd25b2` |
 | `PaymentVoided` | `PaymentVoided(bytes32,uint256)` | `0xcadce8c3acb008e3e1c64ca7f60d22a3c87069183182b7dbb9e4d8cfb3a15842` |
 | `PaymentReclaimed` | `PaymentReclaimed(bytes32,uint256)` | `0x78e1d723d17e13b7f40eeab9bf6dd9148a630bafde4203ab7bb5fca983516d17` |
+
+### Raw calls without an ABI
+
+If you build calldata or read receipts by hand over JSON-RPC, you can use these precomputed 4-byte selectors and skip hashing signatures yourself. `PaymentInfo` is a static tuple of 12 words (384 bytes). It is encoded inline, with no outer offset pointer, and its fields come in this order:
+
+`(address operator, address payer, address receiver, address token, uint120 maxAmount, uint48 preApprovalExpiry, uint48 authorizationExpiry, uint48 refundExpiry, uint16 minFeeBps, uint16 maxFeeBps, address feeReceiver, uint256 salt)`
+
+| Function | Canonical ABI signature | Selector |
+| --- | --- | --- |
+| `AuthCaptureEscrow.getHash` | `getHash((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256))` | `0x063a70ff` |
+| `AuthCaptureEscrow.paymentState` | `paymentState(bytes32)` | `0x34b778ed` |
+| `AuthCaptureEscrow.authorize` | `authorize((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,address,bytes)` | `0x41d66202` |
+| `AuthCaptureEscrow.capture` | `capture((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,uint256,address)` | `0x3efa46e1` |
+| `AuthCaptureEscrow.void` | `void((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256))` | `0xfa1cad17` |
+| `AuthCaptureEscrow.reclaim` | `reclaim((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256))` | `0xe1a2a66d` |
+| `AuthCaptureEscrow.refund` | `refund((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,address,bytes)` | `0xd458db5a` |
+| ERC-20 `approve` (on `paymentInfo.token`) | `approve(address,uint256)` | `0x095ea7b3` |
+
+`getHash`, `void` and `reclaim` take one tuple argument, which is why their signatures open with two parentheses. `paymentState(bytes32)` gives back three 32-byte words in this order: `bool hasCollectedPayment`, `uint120 capturableAmount` and `uint120 refundableAmount`. To get the expected `paymentInfoHash`, call `getHash` with `eth_call` on the original struct (the one with the real payer) and do not try to reproduce the contract's hash offchain.
+
+Word layouts for the three calls that move funds:
+
+- **`authorize`:** the selector `0x41d66202`, then 15 head words and a `collectorData` tail. Words `0`–`11` are `paymentInfo`, word `12` is `amount` (`uint256`), word `13` is `tokenCollector` (`address`) and word `14` is the `bytes` offset `480` (`0x1e0`, which is 15 head words × 32 bytes). Word `15` is the `collectorData` length (`65` for a 65-byte ERC-3009 signature), and the raw bytes follow from word `16`, padded with zeros on the right to a 32-byte boundary.
+- **`capture`:** the selector `0x3efa46e1`, then 15 static words and no dynamic offset. Words `0`–`11` are `paymentInfo`, word `12` is `amount`, word `13` is `feeAmount` (both `uint256`) and word `14` is `feeReceiver` (`address`).
+- **`refund` with empty `collectorData` (`0x`):** the selector `0xd458db5a`, then 16 words. Words `0`–`11` are `paymentInfo`, word `12` is `amount`, word `13` is `tokenCollector`, word `14` is the `bytes` offset `480` (`0x1e0`) and word `15` is a length of `0`.
+
+In the receipt logs, `topics[1]` is always `paymentInfoHash`. The `log.data` of `PaymentAuthorized` holds 14 static words (`paymentInfo` in words `0`–`11`, then `amount` and `tokenCollector`). `PaymentCaptured` holds 3 words (`amount`, `feeAmount`, `feeReceiver`), and `PaymentRefunded` holds 2 words (`amount`, `tokenCollector`).
+
+A refund has one more rule. With the stored `paymentInfoHash` in hand, read `paymentState` first and send nothing if the refund amount is `0` or larger than `refundableAmount`. Then, from `paymentInfo.operator`, approve the `OperatorRefundCollector` for that exact amount, wait for the approval receipt, and call `refund(paymentInfo, refundAmount, collector, 0x)`. You need no extra `getHash`, `balanceOf` or `eth_getCode` call first.
 
 Make the overlap replacement one database transaction: delete the previously indexed rows in the window, insert the canonical logs returned now, rebuild the payment state they touch, and advance the cursor only if every write succeeds. Key rows on `(blockHash, transactionHash, logIndex)` so retries stay idempotent.
 

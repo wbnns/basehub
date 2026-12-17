@@ -53,13 +53,13 @@ Settle with `POST /settle` before you serve the response. Do not rely on `/verif
 | Resource | Value |
 |---|---|
 | Network | Base Sepolia (`eip155:84532`) |
-| Operator API | `https://sepolia.micropayments.base.org` |
-| Deployment discovery | `GET https://sepolia.micropayments.base.org/v1/deployment` |
+| Operator API | `https://micropayments.sepolia.base.org` |
+| Deployment discovery | `GET https://micropayments.sepolia.base.org/v1/deployment` |
 | USDC token | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
-| OpenAPI 3.1 spec | `https://sepolia.micropayments.base.org/v1/openapi.json` |
-| Ops and validator docs | `https://sepolia.micropayments.base.org/docs/api.md` |
-| Demo seller | `https://sepolia.micropayments.base.org/demo/x402/quote` |
-| Explorer | `https://sepolia.micropayments.base.org/explorer` |
+| OpenAPI 3.1 spec | `https://micropayments.sepolia.base.org/v1/openapi.json` |
+| Ops and validator docs | `https://micropayments.sepolia.base.org/docs/api.md` |
+| Demo seller | `https://micropayments.sepolia.base.org/demo/x402/quote` |
+| Explorer | `https://micropayments.sepolia.base.org/explorer` |
 | Base Sepolia RPC | `https://sepolia.base.org` |
 
 Do not hardcode the settlement contract address, the salt, the operator signer, or the fee account. Read them at runtime from `GET /v1/deployment`.
@@ -83,13 +83,13 @@ None of the public routes needs an API key, and on testnet all balances and paym
 A few route-level details:
 
 - **Prepare** adds the network fee credit for you, so send only the `amount` the seller is asking for. It returns `typedData` for the open epoch and `next.typedData` for the following one, and you sign both before calling `POST /v1/payments`.
-- **Send** takes `typedData.message` from the prepare response as `payerState`, together with both signatures, the prepared credits, and `latest`.
+- **Send** takes `typedData.message` from the prepare response as `payerState`, together with both signatures (`signature` for `typedData`, `nextSignature` for `next.typedData`), the prepared credits, `latest`, and an `Idempotency-Key` header. If the call times out or returns `503`, resend the exact same body under the same `Idempotency-Key`. Never prepare a fresh payment to replace it, or the buyer can pay twice.
 - **Verify receipt** must get `recipient` from your own configuration, never from the incoming request. The route keeps no state, so a seller using it directly must remember the highest verified `cumulative` for each `(sender, epoch)` pair. Sellers on `@x402/base/clearing/server` with the CDP facilitator never need to call it.
 
 ```bash
-curl https://sepolia.micropayments.base.org/v1/epochs/current
+curl https://micropayments.sepolia.base.org/v1/epochs/current
 
-curl -X POST https://sepolia.micropayments.base.org/v1/receipts:verify \
+curl -X POST https://micropayments.sepolia.base.org/v1/receipts:verify \
   -H "Content-Type: application/json" \
   -d '{"receipt": "<receipt-hex>", "recipient": "<seller-address>"}'
 ```
@@ -144,7 +144,7 @@ const client = new x402Client()
 const res = await wrapFetchWithPayment(fetch, client)(url);
 ```
 
-The hosted demo at `https://sepolia.micropayments.base.org/demo/x402/quote?symbol=NVDA` sells a historical NVDA close for `100` atomic units plus a `1`-unit fee, so a fresh 1 USDC deposit drops to `999899` spendable after one purchase. Use the `/demo/x402/quote` route with the SDK; the separate `/demo/quote` route expects a direct `X-Payment-Receipt` header instead. The first deposit can take one to two minutes. After a payment, check `clearing.stats()` (`paid` and `receiptErrors`) and the balance change before retrying, so a failed-looking request is not paid twice.
+The hosted demo at `https://micropayments.sepolia.base.org/demo/x402/quote?symbol=NVDA` settles straight with the operator (your own seller goes through the CDP x402 Facilitator instead). It sells a historical NVDA close for `100` atomic units plus a `1`-unit fee, so a fresh 1 USDC deposit drops to `999899` spendable after one purchase. Use the `/demo/x402/quote` route with the SDK; the separate `/demo/quote` route expects a direct `X-Payment-Receipt` header instead. The first deposit can take one to two minutes. After a payment, check `clearing.stats()` (`paid` and `receiptErrors`) and the balance change before retrying, so a failed-looking request is not paid twice.
 
 <Aside type="caution">
 Keep wallet keys in `.env.*` files that never reach version control, and use only throwaway wallets with no real funds for this testnet flow.
@@ -158,7 +158,7 @@ A seller needs its own EOA (separate from any buyer) and a Secret API key from t
 npm install @x402/express @coinbase/x402 express
 ```
 
-Calling `new ClearingEvmScheme()` on the server fetches and pins `GET /v1/deployment` from `https://sepolia.micropayments.base.org`. Register it on an `x402ResourceServer` backed by the CDP facilitator, then protect a route with `scheme: "clearing"`:
+Calling `new ClearingEvmScheme()` on the server fetches and pins `GET /v1/deployment` from `https://micropayments.sepolia.base.org`. Register it on an `x402ResourceServer` backed by the CDP facilitator, then protect a route with `scheme: "clearing"`:
 
 ```typescript
 import { facilitator } from "@coinbase/x402";

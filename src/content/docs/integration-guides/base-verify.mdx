@@ -2,6 +2,8 @@
 title: Base Verify
 description: Sybil resistance and eligibility gating from verified X, Coinbase, Instagram, and TikTok accounts — the backend token API and the onchain SignerRegistry flow, with what each one reveals.
 sources:
+- docs.base.org:sdks/base-verify/overview
+- docs.base.org:sdks/base-verify/verify-social-accounts
 - base/docs:docs/sdks/base-verify/overview.mdx
 - base/docs:docs/sdks/base-verify/verify-social-accounts.mdx
 - base/docs:docs/sdks/base-verify/verify-users-onchain.mdx
@@ -79,6 +81,10 @@ A `200` returns `{ "token", "action", "wallet" }`. The token is what makes Sybil
 | `404` `verification_not_found` | This wallet has never verified the provider. | Redirect to Base Verify. Do not retry. |
 | `400` `verification_traits_not_satisfied` | Verified, but a trait falls short. | Tell the user. Do not redirect or retry. |
 | `401` `unauthorized` | Bad or missing secret key. | Fix the `Authorization` header. |
+
+Branch on the error code, not on the status alone. A `400` with any other code is a malformed request: fix it, and do not read it as a failed trait or as a reason to redirect. A `404` without `verification_not_found` usually means the call never reached the token route (a wrong API URL or base path), so fix the URL and leave the user where they are.
+
+When you do redirect, always send the browser to the hosted origin, `https://verify.base.dev?redirect_uri=<encoded_app_url>&providers=<provider>`. Do not build that URL from your API base URL. Each request covers one provider. Inside the Base app, wrap the same URL in the `cbwallet://miniapp?url=` deep link (URL-encoded). The user comes back to your `redirect_uri` with `?success=true`, and a second token check then returns `200`.
 
 <Aside type="caution" title="Check the traits on your backend">
 The SIWE message is built on the frontend, so a user can edit it. If your rule is 100 followers and the user signs a message asking for 10, Base Verify will happily confirm 10. Your backend must compare the trait requirements in the message with the ones it expects before it calls the API.

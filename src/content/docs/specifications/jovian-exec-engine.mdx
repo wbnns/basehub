@@ -2,6 +2,7 @@
 title: Jovian L2 Execution Engine
 description: Execution-engine changes introduced by the Jovian upgrade — a configurable minimum base fee, the DA footprint block limit, the updated operator fee formula, and precompile input-size restrictions.
 sources:
+- docs.base.org:upgrades/jovian/exec-engine
 - base/docs:docs/base-chain/specs/upgrades/jovian/exec-engine.mdx
 ---
 
@@ -11,11 +12,11 @@ Jovian reworks several execution-layer rules. It adds a configurable minimum bas
 
 Jovian adds a [configurable minimum base fee](https://github.com/ethereum-optimism/design-docs/blob/main/protocol/minimum-base-fee.md) whose purpose is to shorten priority-fee auctions on Base.
 
-It is configured in `SystemConfig` (see [System Configuration](../../protocol/consensus/derivation#system-configuration)); the execution engine then enforces it, encoding the value into the block header's `extraData` and threading it through the `PayloadAttributesV3` parameters of the Engine API.
+It is configured in `SystemConfig` (see [System Configuration](https://docs.base.org/specifications/base-protocol/consensus/derivation#system-configuration)); the execution engine then enforces it, encoding the value into the block header's `extraData` and threading it through the `PayloadAttributesV3` parameters of the Engine API.
 
 ### Minimum Base Fee in Block Header
 
-As with [Holocene's dynamic EIP-1559 parameters](../holocene/exec-engine#dynamic-eip-1559-parameters), Jovian packs fee parameters into each L2 block header's `extraData`. The layout grows by one `u64` field holding the minimum base fee in wei.
+As with [Holocene's dynamic EIP-1559 parameters](https://docs.base.org/upgrades/holocene/exec-engine#dynamic-eip-1559-parameters), Jovian packs fee parameters into each L2 block header's `extraData`. The layout grows by one `u64` field holding the minimum base fee in wei.
 
 | Name                | Type               | Byte Offset |
 | ------------------- | ------------------ | ----------- |
@@ -38,7 +39,7 @@ Note: `extraData` is capped at 32 bytes (matching the L1 beacon-chain `extraData
 
 ### Minimum Base Fee in `PayloadAttributesV3`
 
-The Engine API [`PayloadAttributesV3`](../../protocol/execution/index#extended-payloadattributesv3) gains a new `minBaseFee` field. The existing `eip1559Params` stays at 8 bytes (the Holocene format).
+The Engine API [`PayloadAttributesV3`](https://docs.base.org/specifications/base-protocol/execution/l2-execution-engine#extended-payloadattributesv3) gains a new `minBaseFee` field. The existing `eip1559Params` stays at 8 bytes (the Holocene format).
 
 ```text
 PayloadAttributesV3: {
@@ -59,7 +60,7 @@ PayloadAttributesV3: {
 
 ### Rationale
 
-As with [Holocene's dynamic EIP-1559 parameters](../holocene/exec-engine#rationale), keeping the minimum base fee in the block header means block sealing never has to reach into state. The function that derives the next block's base fee from its parent header stays pure while the parameter remains dynamically configurable — handled much like `gasLimit`, with the derivation pipeline feeding the relevant `SystemConfig` values to the block builder through `PayloadAttributesV3`.
+As with [Holocene's dynamic EIP-1559 parameters](https://docs.base.org/upgrades/holocene/exec-engine#rationale), keeping the minimum base fee in the block header means block sealing never has to reach into state. The function that derives the next block's base fee from its parent header stays pure while the parameter remains dynamically configurable — handled much like `gasLimit`, with the derivation pipeline feeding the relevant `SystemConfig` values to the block builder through `PayloadAttributesV3`.
 
 ## DA Footprint Block Limit
 
@@ -84,7 +85,7 @@ def daFootprint(block: Block) -> int:
   return daFootprint 
 ```
 
-Here `intercept`, `minTransactionSize`, `fastlzCoef`, and `fastlzSize` come from the [Fjord specs](../fjord/exec-engine), `DEPOSIT_TX_TYPE` is `0x7E`, and `//` denotes integer floor division.
+Here `intercept`, `minTransactionSize`, `fastlzCoef`, and `fastlzSize` come from the [Fjord specs](/network/network-fees/#l1-data-fee-formula), `DEPOSIT_TX_TYPE` is `0x7E`, and `//` denotes integer floor division.
 
 From Jovian onward, each block header's `blobGasUsed` property is set to that block's `daFootprint`. Pre-Jovian (since Ecotone) it was held at 0 because Base has no blob support; the field is now reused to carry the DA footprint.
 
@@ -94,7 +95,7 @@ In addition, from Jovian the base fee update uses `gasMetered := max(gasUsed, bl
 
 ### Scalar loading
 
-`daFootprintGasScalar` loads in the same fashion as the `operatorFeeScalar` and `operatorFeeConstant` [introduced](../isthmus/exec-engine#operator-fee) in Isthmus. It can be read two interchangeable ways:
+`daFootprintGasScalar` loads in the same fashion as the `operatorFeeScalar` and `operatorFeeConstant` [introduced](/specifications/isthmus-exec-engine/#operator-fee) in Isthmus. It can be read two interchangeable ways:
 
 - from the current L2 block's deposited L1 attributes (`daFootprintGasScalar`), decoded per the [jovian schema](./l1-attributes)
 - from the L1 Block Info contract (`0x4200000000000000000000000000000000000015`)
@@ -121,7 +122,9 @@ Jovian revises the operator fee calculation so larger fees can be charged. From 
 operatorFee = (gas * operatorFeeScalar * 100) + operatorFeeConstant
 ```
 
-In effect, the per-gas scalar applied becomes `100 * operatorFeeScalar`. Every other data type and the operator-fee semantics from the [Isthmus spec](../isthmus/exec-engine#operator-fee) carry over unchanged.
+In effect, the per-gas scalar applied becomes `100 * operatorFeeScalar`. Every other data type and the operator-fee semantics from the [Isthmus spec](/specifications/isthmus-exec-engine/#operator-fee) carry over unchanged.
+
+Deposit transactions (EIP-2718 type `0x7e`) are always exempt: they pay `operatorFee = 0` no matter what `operatorFeeScalar` and `operatorFeeConstant` are set to.
 
 ### Maximum value
 

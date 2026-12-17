@@ -99,6 +99,12 @@ To discover new peers, a node performs an iterative lookup: it picks a target ID
 
 Fresh nodes bootstrap by connecting to a small set of well-known bootnodes whose addresses are hardcoded into the client. The bootnode responds to FINDNODE requests, giving the new node its first set of peers. From there the new node performs a few random lookups to fill its routing table and within minutes has a healthy set of diverse peers.
 
+To export an ENR, `base-consensus bootnode-enr` and both live bootnodes (`base-consensus bootnode` and `base bootnode` with `--p2p.enr-output`) need a concrete IP. If the only address is a wildcard (`0.0.0.0` or `::`), the command exits nonzero and prints no ENR and writes no snapshot. A live bootnode with no file export still starts, but it logs a warning, and peers have no way to dial the ENR it began with.
+
+<Aside type="caution" title="Bootnode operators: give the ENR a real IP">
+Either set `--p2p.advertise.ip` to an address your peers can reach, or bind `--p2p.listen.ip` to one specific reachable interface. Then rebuild the ENR with the same key, chain and ports, and hand it out again. Discovery does not refresh the startup snapshot later. When an export fails, the old file stays on disk, so check the exit status and delete stale snapshots before a healthcheck trusts the file size. The Docker devnet sends its fixed `L2_EL_BOOTNODE_ADVERTISE_IP` to both layers.
+</Aside>
+
 The [`Discv5Driver`](https://github.com/base/base/blob/main/crates/consensus/disc/src/driver.rs) orchestrates discovery. On startup it initializes the discv5 UDP service with exponential backoff retries (waiting progressively longer between attempts — for example 1s, 2s, 4s, 8s). Once that succeeds, it starts the event stream, retrying up to 10 times with 2-second delays if initialization fails. Then it bootstraps by loading the boot store from disk and adding hardcoded boot nodes. Each ENR is validated against the expected chain ID before being added to the routing table:
 
 ```rust
@@ -282,7 +288,7 @@ pub trait GossipTransport: Send + 'static {
 
 The production implementation, [`NetworkHandler`](https://github.com/base/base/blob/main/crates/consensus/service/src/actors/network/handler.rs), composes the `GossipDriver` and `Discv5Handler`. It runs a `tokio::select!` loop that simultaneously handles several things: receiving ENRs from discovery and dialing them as new gossip peers, receiving blocks from gossip and forwarding them to the consensus engine, publishing blocks produced locally if the node is the sequencer, inspecting peer scores every 15 seconds and banning low-scoring peers (disconnecting them from gossip and banning their addresses in discovery), and handling administrative RPC requests.
 
-The [`NetworkDriver`](https://github.com/base/base/blob/main/crates/consensus/service/src/actors/network/driver.rs) handles the startup sequence. It starts the gossip swarm first, gets back the actual listen address, optionally updates the local ENR with that address (so other nodes discover the correct port), and then starts discovery. Ordering matters because the ENR must contain the real TCP port that gossip is listening on.
+The [`NetworkDriver`](https://github.com/base/base/blob/main/crates/consensus/service/src/actors/network/driver.rs) brings up the gossip swarm and only then starts discovery. When the ENR has a TCP port of zero, the driver puts in the port that gossip actually bound. It does not copy the first listener IP into the ENR, because on a wildcard bind that first address can be a loopback or private interface. So with no concrete `--p2p.advertise.ip`, the ENR begins with the specific listen IP, or, on a wildcard bind, with no IP at all until discv5 learns one from its peers.
 
 The `NetworkActor` communicates with the rest of the consensus node through `mpsc` channels bundled in a [`NetworkInboundData`](https://github.com/base/base/blob/main/crates/consensus/service/src/actors/network/actor.rs) struct:
 
@@ -300,6 +306,10 @@ Other actors in the node (such as the sequencer or the admin RPC server) push da
 ### CL startup flow from the command line
 
 When you launch the Base consensus binary, P2P configuration comes from CLI flags defined in [`base-client-cli`](https://github.com/base/base/tree/main/crates/client/cli). Key flags include `--p2p.listen.tcp` (default 9222) and `--p2p.listen.udp` (default 9223) for local bind addresses, `--p2p.advertise.ip` for NAT (Network Address Translation) scenarios where the node sits behind a router and its public IP differs from its local IP, `--p2p.priv.path` for the node's secp256k1 private key, and the mesh parameters such as `--p2p.gossip.mesh.d` for the target mesh size.
+
+If the node listens on a wildcard address and has no concrete advertised IP, its ENR starts out without an IP. The node only warns about this on chains that have no built-in bootnodes. An unspecified `--p2p.advertise.ip` counts the same as leaving the flag out, while a specific `--p2p.listen.ip` seeds the ENR and still lets it update later.
+
+discv5 0.12 learns its external address by vote. By default, a new address only wins once 10 or more peers agree on one external IP and UDP port within a two-minute window, and that address must lead any rival by a clear margin. IPv4 and IPv6 votes are counted separately. Once it switches the socket, it expects two inbound connections within five minutes. If none arrive, it drops the IP and UDP port for that address family and stops voting for six hours. Small networks and nodes behind NAT can avoid all of this by setting a reachable `--p2p.advertise.ip`, which turns these updates and checks off. If your router remaps ports, set the advertised ports as well.
 
 The startup flow in the CLI's `exec()` function loads the rollup configuration, parses the P2P arguments into a `NetworkConfig`, constructs a `NetworkBuilder` with both the gossip and discovery builders, and passes it to the `RollupNodeBuilder` which starts the `NetworkActor`. From that point on, the node is live on the consensus P2P network.
 
