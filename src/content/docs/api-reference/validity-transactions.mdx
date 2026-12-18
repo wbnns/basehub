@@ -11,6 +11,7 @@ sources:
 - docs.base.org:specifications/build-transaction/base_sendRawTransactionValidity
 - docs.base.org:specifications/build-transaction/predicates-and-safety
 - docs.base.org:specifications/build-transaction/troubleshooting
+- docs.base.org:specifications/build-transaction/build-a-validity-transaction
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -112,19 +113,69 @@ The hash confirms that Base accepted the submission. It does not confirm inclusi
 
 ### Errors
 
-Failures come back as JSON-RPC errors. Upstream now publishes the full list. Bad input returns `-32602` (invalid parameters), and code delegation returns `-32000`. Text in braces stands for a value the node fills in.
+Failures come back as JSON-RPC errors. Read the `code`, the `message`, and the optional `data` field together. Bad input returns `-32602` (invalid parameters), code delegation and ordinary pool refusals return `-32000`, a full pool returns `-32003`, and node trouble returns `-32603`. Text in braces stands for a value the node fills in. Any of these, `data` included, can change from one node version to the next.
 
 | Code | Message | What went wrong | What to do |
 | --- | --- | --- | --- |
 | `-32602` | `validity predicates must not be empty` | The `validity` array has no entries. | Add at least a `block_number` upper bound, plus any other conditions. |
-| `-32602` | `too many validity predicates: {count} (maximum {max})` | The array is over the node's predicate limit. | Cut the list down to the stated maximum. |
+| `-32602` | `too many validity predicates: {count} (maximum {max})`, or `too many validity predicates: maximum 64` | The array is over the node's predicate limit, or over the 64-entry wire ceiling. | Cut the list down to the stated maximum. |
 | `-32602` | `storage predicate at index {index} has value bits set outside its mask` | `value` has bits set that `mask` leaves out. | Clear those bits in `value`, or widen `mask` to cover them. |
 | `-32602` | `validity transactions require a block-number predicate with an upper bound` | No `block_number` predicate uses `<`, `<=`, or `=`. | Add a `block_number` predicate with one of those operators. |
 | `-32602` | `block-number predicate at index {index} already expired: last satisfiable block {bound} has already been built` | Every block the predicates allow is already built. | Read the latest block number and pick a later bound. |
 | `-32602` | `block-number predicate at index {index} expires too far in the future: last satisfiable block {bound} exceeds the maximum validity window of {max_expiry_secs} seconds` | The bound is past the node's validity window. | Pick a nearer bound. See [fees, ordering, and lifecycle](#fees-ordering-and-lifecycle) below. |
-| `-32602` | `flashblock_index predicates are not supported after Denim: blocks are built every 200ms without flashblocks` | The request carries a `flashblock_index` predicate. | Drop it, and bound inclusion with `block_number` alone. |
+| `-32602` | `flashblock_index predicates are not supported: Base no longer builds flashblocks` | The request carries a `flashblock_index` predicate. | Drop it, and bound inclusion with `block_number` alone. |
 | `-32602` | `failed to decode transaction: {error}` | The node cannot decode the raw transaction or recover the signer. | Pass the full signed, `0x`-prefixed serialized transaction as the first parameter. |
+| `-32602` | `Base transaction validity transactions are gated behind the Everest hard fork; they are not accepted before Everest is active` | A [Base Transaction](/specifications/base-transactions/) was sent with predicates before Everest. | Use an EIP-1559, EIP-2930, or legacy transaction for now. |
+| `-32602` | `validity predicates require a sender signature` | The endpoint enforces signed predicates and no `validity_signature` came with the request. `data` is `"missing"`. | Sign the authorization (see [Signed predicates](#signed-predicates)) and send it. |
+| `-32602` | `invalid validity signature: must be signed by the transaction sender` | The signature is malformed, uses a high `s`, covers a different hash or predicate list, or comes from another key. `data` is `"invalid"`. | Rebuild the EIP-712 digest over the chain ID, the signed transaction hash, and the `validity` array, then sign it with the sender's key. |
+| `-32602` | `signed validity predicates require a chain-protected transaction` | A signature came with a transaction that has no chain ID, such as an unprotected legacy one. `data` is `"missing_chain_id"`. | Re-sign the transaction with a chain ID (EIP-1559 is best), then sign the authorization again. |
 | `-32000` | `validity predicates are not allowed on EIP-7702 transactions or delegated senders` | The transaction or its sender uses code delegation. | Send from an account with no delegation, in a transaction that does not set one. |
+| `-32000` | `already known` | The pool already holds a transaction with this hash. | Do not send it again. Wait for inclusion, or replace it. |
+| `-32000` | `replacement transaction underpriced` | A pending transaction with the same sender and nonce pays more. | Raise the fee fields, re-sign with the same nonce, and resend. |
+| `-32000` | `transaction underpriced` | The fee cap is under the pool's minimum. | Raise `maxFeePerGas` (or `gasPrice`), re-sign, and resend. |
+| `-32003` | `txpool is full`, or `txpool is full: {reason}` | The validity pool is out of room, the sender hit its slot limit, or the sender's nonce lane blocks entry. | See [When the pool is full](#when-the-pool-is-full). |
+| `-32603` | `failed to resolve latest header: {error}` | The node could not read its latest block header. | Retry with backoff, or use another endpoint. |
+| `-32603` | `Batch transaction sender channel closed`, or `channel closed` | The node's internal submit channel closed, for example during a restart. | Retry with backoff, or use another endpoint. |
+
+An unknown key in the second parameter, or malformed JSON, also returns `-32602`. Ordinary transaction checks still apply, so errors such as `nonce too low`, `insufficient funds`, `exceeds block gas limit`, and `oversized data` come through with their usual `-32000` or `-32003` codes.
+
+The three signature errors put a short label in `data`: `"missing"`, `"invalid"`, or `"missing_chain_id"`. That is also how you find out what an endpoint enforces. If a request with no signature comes back with `-32602` and `data: "missing"`, that endpoint requires signed predicates.
+
+#### When the pool is full
+
+A `-32003` error means the validity pool would not take the transaction. Whether you learn why depends on the node:
+
+- **Bare `txpool is full`, no `data`:** builders and sequencers skip the diagnosis by default. This form cannot tell a full pool apart from a sender that hit its `max_account_slots` cap.
+- **`txpool is full: {reason}` with `data`:** RPC nodes set up to diagnose the refusal (for example, mempool nodes that forward to a sequencer) add the cause to the message, with fees in decimal wei, and put a structured object in `data`. A node that proxies to the sequencer passes the sequencer's error and `data` through untouched.
+
+```json
+{
+  "code": -32003,
+  "message": "txpool is full: minimum priority fee per gas to admit is 1000000001 wei",
+  "data": { "reason": "priorityFeeTooLow", "minPriorityFeePerGas": "0x3b9aca01" }
+}
+```
+
+Keys in `data` are camelCase. Every number in it is a `0x`-prefixed hex string, and fees are in wei.
+
+| `reason` | Fields in `data` | Why | What to do |
+| --- | --- | --- | --- |
+| `priorityFeeTooLow` | `minPriorityFeePerGas` | The pool is full and your effective tip is under the entry floor. | Resend with `maxPriorityFeePerGas` at or above `minPriorityFeePerGas`, and a `maxFeePerGas` that still covers it over the base fee. |
+| `feeCapTooLow` | `minMaxFeePerGas`, `baseFeePerGas`, `requiredPriorityFeePerGas` | The tip is high enough (or none is needed), but `maxFeePerGas` (or `gasPrice`) cannot pay it at the pending base fee. | Resend with `maxFeePerGas` (or `gasPrice`) at or above `minMaxFeePerGas`. |
+| `coinbaseTipTooLow` | `minCoinbaseTip`, `gasLimit`, `minMaxFeePerGas`, `requiredPriorityFeePerGas` | A [Base Transaction](/specifications/base-transactions/) pays the builder through a coinbase payment inside the transaction, and that payment is under the per-gas floor. While a coinbase tip is present, `maxPriorityFeePerGas` is ignored. | Raise the coinbase payment to at least `minCoinbaseTip`. |
+| `senderSlotLimitReached` | `maxAccountSlots` | The sender already has `maxAccountSlots` pending validity transactions. | Wait for some to land or expire, or replace an existing nonce. A higher fee on a new nonce does not get past this cap. |
+| `nonceGap` | `expectedNonce`, `txNonce` | A nonce is missing ahead of this one, and gapped transactions are the first to go when the pool is full. | Send `expectedNonce` first, then resend `txNonce`. |
+| `ancestorFeeCapBelowBaseFee` | `ancestorMaxFeePerGas`, `baseFeePerGas` | An earlier pending transaction from the same sender has a `maxFeePerGas` under the pending base fee, so the whole lane is stuck. | Replace that earlier transaction with a `maxFeePerGas` over `baseFeePerGas`, or wait for the base fee to drop. |
+| `ancestorUnderpriced` | `ancestorPriorityFeePerGas`, `requiredPriorityFeePerGas` | An earlier pending transaction from the same sender pulls the lane's effective tip under the floor. | Replace that earlier transaction with a tip of at least `requiredPriorityFeePerGas`. |
+| `insufficientCapacity` | none | Even evicting every lower-ranked transaction would not make room for this one. | Wait for space, or send a smaller transaction. |
+
+A floor in `data` is a snapshot of the pool at the moment it said no. It is not a promise. Higher bids can arrive before you resend, and because the pool caps total bytes, a resend that encodes larger can meet a higher floor.
+
+#### What to retry
+
+- **Retry unchanged, with backoff:** `-32603` node errors, and a bare `-32003` while you wait for room or for sender slots to free up.
+- **Retry after a change:** an expired or out-of-window `block_number` (set a fresh bound), a fee refusal (raise the fee on this transaction, or on the blocking earlier nonce for the two `ancestor*` reasons, then re-sign), a `nonceGap` (send `expectedNonce` first), or `senderSlotLimitReached` (wait, or replace a nonce). Each change alters the signed transaction or the predicates, so sign a new `validity_signature` too if you use one.
+- **Do not retry until you fix the request:** every other `-32602` error (validation, decoding, the Everest gate, signatures), the `-32000` delegation refusal, and `already known`.
 
 Your client must still handle an endpoint that does not serve the method at all, and a response with no transaction hash.
 
@@ -161,7 +212,7 @@ The `balance` predicate was briefly withdrawn and is now back. Upstream removed 
 Target a single block or a range of blocks with `block_number`. When several conditions must hold, give each one its own entry in the `validity` array. One entry cannot carry two conditions. (The request sample in the Cobalt launch post packs two conditions into one object with repeated keys, and that sample is not valid JSON.)
 
 <Aside type="caution">
-`flashblock_index` no longer works. [Denim](/specifications/denim-200ms-blocks/) retired Flashblocks, so a block has no inner positions to target. A submission that includes this predicate is rejected with `flashblock_index predicates are not supported after Denim: blocks are built every 200ms without flashblocks`. Before Denim, the usable range was `0x1` to `0xa`. Remove the predicate from old code and rely on `block_number`.
+`flashblock_index` no longer works. [Denim](/specifications/denim-200ms-blocks/) retired Flashblocks, so a block has no inner positions to target. A submission that includes this predicate is rejected with `flashblock_index predicates are not supported: Base no longer builds flashblocks`. (Nodes before mid-December 2026 worded it `flashblock_index predicates are not supported after Denim: blocks are built every 200ms without flashblocks`.) Before Denim, the usable range was `0x1` to `0xa`. Remove the predicate from old code and rely on `block_number`.
 </Aside>
 
 ## Signed predicates
@@ -314,6 +365,8 @@ These limit flags were renamed in `v1.4.2`, and the old names are gone rather th
 </Aside>
 
 A bound equal to the block currently being built is fine. The transaction can still land in that block.
+
+**Evaluation has a time limit per block.** The builder caps the total time it spends checking predicates while it builds each block. It works through validity transactions in priority fee order, so a low tip gets checked late. When the time runs out, the rest wait for the next block, where the limit starts over. A transaction that waits this way still expires on its `block_number` bound. If your validity transactions often expire even though their conditions were true, raise the priority fee so the builder reaches them sooner.
 
 Once the block named by the bound is committed, the node drops the transaction from its pool, because no later block can include it. Before #5333 the node kept it for one more block. During that block the node still forwarded it and still counted it against admission capacity. The fix is not in `v1.4.2`. It first ships in `v1.5.0-rc.1`.
 

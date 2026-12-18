@@ -55,7 +55,7 @@ The type byte is `0x79`:
   payer_auth
 ])
 
-call = rlp([to, value, data])
+call = [to, value, data]   // an inline list inside calls, not a separately encoded byte string
 ```
 
 | Field | What it does |
@@ -77,6 +77,16 @@ call = rlp([to, value, data])
 
 The two time fields take seconds or milliseconds. A value below `100_000_000_000` counts as seconds, and the node multiplies it by 1,000. A larger value counts as milliseconds. Every window check compares the result with `block.timestamp * 1000`.
 
+### RLP encoding rules
+
+Most encoding bugs with this type come from a few details. Upstream now spells them out:
+
+- **Integers** (`chain_id`, `nonce_key`, `nonce_sequence`, `valid_after`, `valid_before`, both fee fields, `gas_limit`, and each call's `value`) use minimal big-endian bytes with no leading zeros. Zero is the empty string `0x`, which RLP writes as `0x80`. It is never `0x00`.
+- **`calls` and `account_changes` are nested lists inside the outer list.** `calls` has three levels, `[[[to, value, data], ...], ...]`, and `account_changes` has two, `[[0x01, target]]`. Each call and each delegation entry is an inline RLP list. Do not RLP-encode it into a byte string first, and do not give the delegation entry an EIP-2718 style `type || rlp(...)` prefix: the `0x01` is just the first element of the list.
+- **`sender` and `payer` can be empty.** An empty `sender` (`0x`, RLP `0x80`) means "recover me from `sender_auth`". For `payer`, empty means self-pay, the single byte `0x00` means open mode, and a non-zero 20-byte address names a payer. A 20-byte zero address is not a way to say "open"; it is rejected.
+- **Byte strings** (`metadata`, `sender_auth`, `payer_auth`, and each call's `data`) are raw bytes, and `0x` when empty.
+- **The transaction hash** is `keccak256` of the whole EIP-2718 envelope, starting with the `0x79` byte.
+
 ## Authentication
 
 One rule covers both `sender_auth` and `payer_auth`:
@@ -89,19 +99,23 @@ One rule covers both `sender_auth` and `payer_auth`:
 | Empty | `r \|\| s \|\| v` (65 bytes) | The address recovered from the sender signature hash |
 | 20-byte address | `address(1) \|\| r \|\| s \|\| v` | `sender`. The recovered address must match it. |
 
-`address(1)` selects native secp256k1. It is the only selector the protocol accepts, and any other selector or blob length makes the transaction invalid. Passkeys (P-256 and WebAuthn) are not part of this type.
+`address(1)` (`0x0000000000000000000000000000000000000001`) selects native secp256k1. It is the only selector the protocol accepts, and any other selector or blob length makes the transaction invalid. Passkeys (P-256 and WebAuthn) are not part of this type. A named blob is therefore 85 bytes: 20 for the selector and 65 for the signature.
 
-The sender and the payer sign separate hashes, so one signature can never stand in for the other. Both hashes cover every field up to and including `payer`, and leave out `sender_auth` and `payer_auth`:
+Sign the raw 32-byte hash directly with secp256k1. Do not use `personal_sign` or any other EIP-191 prefix. `r` and `s` are 32 bytes each, `s` must be in the low half as [EIP-2](https://eips.ethereum.org/EIPS/eip-2) requires, and the last byte `v` must be `27` (`0x1b`) or `28` (`0x1c`). Many signers return a recovery parity of `0` or `1` instead; add `27` to it before you serialize.
+
+The sender and the payer sign separate hashes, so one signature can never stand in for the other. Each hash starts with its own two-byte domain: `0x7900` for the sender and `0x7901` for the payer. The encoded transaction itself still starts with the single byte `0x79`. Both hashes cover every field up to and including `payer`, and leave out `sender_auth` and `payer_auth`:
 
 ```text
-sender_hash = keccak256(0x79 || rlp([chain_id, sender, nonce_key, nonce_sequence,
+sender_hash = keccak256(0x7900 || rlp([chain_id, sender, nonce_key, nonce_sequence,
   valid_after, valid_before, max_priority_fee_per_gas, max_fee_per_gas, gas_limit,
   account_changes, calls, metadata, payer]))
 
-payer_hash  = keccak256(0x7A || rlp([chain_id, resolved_sender, nonce_key, nonce_sequence,
+payer_hash  = keccak256(0x7901 || rlp([chain_id, resolved_sender, nonce_key, nonce_sequence,
   valid_after, valid_before, max_priority_fee_per_gas, max_fee_per_gas, gas_limit,
   account_changes, calls, metadata, payer]))
 ```
+
+Earlier versions of this page gave the domains as `0x79` for the sender, `0x7A` for the payer, and `0x7901` for `replay_id`. Those values are wrong. The base/base constants are `SENDER_SIGNATURE_TYPE = [0x79, 0x00]`, `PAYER_SIGNATURE_TYPE = [0x79, 0x01]`, and `REPLAY_ID_TYPE = [0x79, 0x02]`. Because the RLP list that follows always starts with a byte of `0xc0` or more, none of these preimages can ever look like the hash preimage of a transaction, so a signature over a transaction hash never passes as a sender or payer signature.
 
 The payer hash always puts in the resolved sender address, even if `sender` is empty in the encoded transaction. A payer signature is therefore tied to one sender. Another account cannot copy the same transaction body and reuse it.
 
@@ -148,7 +162,7 @@ The two fields make a two-dimensional (2D) nonce. `nonce_key` chooses the lane, 
 A nonce-free transaction gets its replay protection from a `replay_id`:
 
 ```text
-replay_id = keccak256(0x7901 || rlp([chain_id, resolved_sender, valid_after, valid_before,
+replay_id = keccak256(0x7902 || rlp([chain_id, resolved_sender, valid_after, valid_before,
   account_changes, calls, metadata, payer]))
 ```
 

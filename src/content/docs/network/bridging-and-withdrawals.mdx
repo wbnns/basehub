@@ -45,6 +45,16 @@ The window used to be a flat 7 days. [Beryl](/specifications/beryl-overview/) cu
 
 A second clock runs alongside the dispute game. The `OptimismPortal` enforces a proof maturity delay (`proofMaturityDelaySeconds`) that starts the moment a withdrawal is proven: 1 day on Base Mainnet, 0 on Base Sepolia. The portal checks the two timers separately, so finalization opens only once both have run out. In practice the maturity delay rarely adds anything; it only matters when a withdrawal is proven less than a day before its game's window closes, such as a late proof against a game on the 1-day fast path, or a proof against a game that has already finalized. Re-proving a withdrawal, for example against a replacement game, restarts that prover's maturity clock.
 
+There is also a third delay, on the game side. Once a game resolves, `AnchorStateRegistry.isGameFinalized()` only passes after more than `disputeGameFinalityDelaySeconds` have gone by since the game's `resolvedAt` time. That value is `0` on both Base Mainnet and Base Sepolia (we read it onchain on 2026-12-18), so it adds no real wait. Because the check is "strictly more than", though, a withdrawal cannot finalize in the same Ethereum block in which its game resolved; it has to be a later block.
+
+| Delay | Where it lives | Base Mainnet | Base Sepolia | Clock starts |
+| --- | --- | --- | --- | --- |
+| Finalization window | `AggregateVerifier` | 5 days, or 1 day with TEE + ZK | 5 days, or 1 day with TEE + ZK | Game creation. On the fast path, the earlier of the 5-day deadline and 1 day after the second proof is accepted. |
+| Finality delay | `AnchorStateRegistry.disputeGameFinalityDelaySeconds()` | 0 seconds | 0 seconds | The game resolves (`resolvedAt`). |
+| Proof maturity delay | `OptimismPortal.proofMaturityDelaySeconds()` | 1 day (86,400 seconds) | 0 seconds | Your proof is recorded on Ethereum. |
+
+The game track (window, then resolution, then finality delay) and the proof maturity delay run side by side. Finalization opens when the later of the two finishes.
+
 Absent a successful challenge, the withdrawal finalizes when the window expires. Should an output root prove invalid, the chain itself is unaffected — Base does not reorg — but any withdrawal anchored to that root is blocked and has to be re-proven against a sound one.
 
 The [Transaction Finality](/network/transaction-finality/#finality-for-withdrawals) page explains how this differs from finality for everyday Base transactions.

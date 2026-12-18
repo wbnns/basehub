@@ -5,6 +5,10 @@ sources:
 - docs.base.org:sdks/tokenized-stocks/overview
 - docs.base.org:sdks/tokenized-stocks/api-reference/list-nav-feed-addresses
 - docs.base.org:sdks/tokenized-stocks/api-reference/list-corporate-actions
+- docs.base.org:sdks/tokenized-stocks/api-reference/list-tokenized-stocks
+- docs.base.org:sdks/tokenized-stocks/api-reference/get-corporate-action
+- docs.base.org:sdks/tokenized-stocks/api-reference/get-token-icon
+- docs.base.org:sdks/tokenized-stocks/api-reference/list-cached-prospectuses
 - base/docs:docs/sdks/tokenized-stocks/overview.mdx
 - base/docs:docs/sdks/tokenized-stocks/api-reference/list-tokenized-stocks.mdx
 - base/docs:docs/sdks/tokenized-stocks/api-reference/list-protocol-contract-addresses.mdx
@@ -37,8 +41,8 @@ https://api.coinbase.com/v1/tokenized-stocks
 | `GET` | `/total-supply/{contract_address}` | One token's total supply, normalized by its decimals. |
 | `GET` | `/metadata/{ticker}` | A `contractURI`-style metadata document for one token. |
 | `GET` | `/images/{symbol}` | A `302` redirect to the token's icon. |
-| `GET` | `/prospectus/{ticker}` | A `302` redirect to the token's approved prospectus PDF. |
-| `GET` | `/prospectuses` | Tickers that currently have a cached prospectus, with ISINs where known. |
+| `GET` | `/prospectus/{ticker}` | A `302` redirect to one prospectus PDF (the first document on file for that ticker). |
+| `GET` | `/prospectuses` | Every ticker with a cached prospectus, each with its primary and supplementary documents. |
 | `GET` | `/corporate-actions` | Announced and applied corporate actions for all live tokens, or for one `ticker`. |
 | `GET` | `/corporate-actions/{id}` | One announced or applied corporate action. |
 | `GET` | `/nav-feeds` | The Chainlink NAV feed address for each token that has one. |
@@ -64,7 +68,7 @@ The response is a `tokens` array and, when more records exist, a `next_page_toke
 | `isin` | string | ISIN of the underlying equity. |
 | `adgm_isin` | string | ADGM ISIN of the tokenized security itself, as listed in its approved prospectus. Not the same value as `isin`, and left out when no ADGM ISIN is on file. |
 | `multiplier` | double | Current token-to-share scaling factor. `1.0` means no adjustment. |
-| `paused_features` | integer[] | Feature flags currently paused on the token contract. |
+| `paused_features` | integer[] | `PausableFeature` ordinals currently paused on the token contract. See [Pause flags](#pause-flags) below. |
 | `nav_price` | double | Latest Chainlink NAV/reference value, adjusted for the feed's decimals. |
 | `nav_price_updated_at` | date-time | When `nav_price` last changed onchain (the feed's `updatedAt`). |
 | `description` | string | Long-form description of the tokenized stock. |
@@ -76,7 +80,44 @@ Not every field appears on every record. The API drops scalar fields that hold t
 
 The list is paged, so one call can miss records. If a response has `next_page_token`, send it back as the `page_token` query parameter to get the next page. Stop when a response has no `next_page_token`. Leave `page_size` and `include_zero_supply` the same from one page to the next. Tokens with a positive supply come first, sorted by contract address. Zero-supply tokens follow, also sorted by contract address.
 
-`page_size` sets the page length. Omitting it, or sending `0`, gives `100`. Anything above `500` is quietly cut to `500`. A negative or malformed `page_size`, a malformed `page_token`, or a bad `include_zero_supply` value fails with HTTP `400`.
+`page_size` sets the page length. Omitting it, or sending `0`, gives `100`. Anything above `500` is quietly cut to `500`.
+
+| Parameter | Type | Default | Notes |
+|-----------|------|---------|-------|
+| `page_size` | integer | `100` | Records per page. `0` means the default, and values over `500` become `500`. |
+| `page_token` | string | none | The opaque `next_page_token` from the previous page. |
+| `include_zero_supply` | boolean | `true` | Set to `false` to leave out live tokens with no supply. |
+
+Spell the parameters in snake_case, as above. Names the API does not know, such as `limit`, `cursor`, `page`, or `offset`, are dropped without an error, so the request silently runs with the defaults. Upstream says camelCase forms like `pageSize` are dropped the same way. A check against the live API on 2026-12-18 found the opposite (`pageSize=1` returned one record), so stick to snake_case rather than rely on either behavior.
+
+The API rejects with HTTP `400` (service code `3`) a negative, empty, or non-integer `page_size`, a malformed `page_token`, a bad `include_zero_supply` value, and any parameter sent twice. For example, `page_size=1&page_size=2` fails with `too many values for field "page_size"`. One edge case returns an empty `{}` body instead of an error: a cursor that points into the zero-supply records, sent with `include_zero_supply=false`.
+
+The loop below walks the list in shell, URL-encoding the cursor on each request:
+
+```bash
+PAGE1=$(curl -fsS "https://api.coinbase.com/v1/tokenized-stocks?page_size=50&include_zero_supply=false")
+NEXT_TOKEN=$(echo "$PAGE1" | jq -r '.next_page_token // empty')
+
+if [ -n "$NEXT_TOKEN" ]; then
+  curl -fsS -G "https://api.coinbase.com/v1/tokenized-stocks" \
+    --data-urlencode "page_size=50" \
+    --data-urlencode "include_zero_supply=false" \
+    --data-urlencode "page_token=$NEXT_TOKEN"
+fi
+```
+
+### Pause flags
+
+`paused_features` lists the [`PausableFeature`](/api-reference/b20-precompiles/) ordinals that are paused right now:
+
+| Ordinal | Feature | What stops |
+|---------|---------|------------|
+| `0` | `TRANSFER` | Transfers of the token. |
+| `1` | `MINT` | Minting. Transfers keep working. |
+| `2` | `BURN` | Burning. |
+| `3` | `SEIZE` | Seizing. |
+
+To find out whether a token can move, look for `0` in the array, for example `Array.isArray(token.paused_features) && token.paused_features.includes(0)`. A non-empty array alone does not mean transfers are paused, and a `1` only blocks minting.
 
 ### Zero-supply tokens
 
@@ -98,7 +139,7 @@ This is not a corner case. On 2026-10-14 a call with no parameters returned 100 
 curl https://api.coinbase.com/v1/tokenized-stocks/chains
 ```
 
-Returns a `chains` array of `v1ChainContractAddresses` entries, each with `chain_id`, `chain`, `policy_registry_address`, `token_supply_manager_address`, and `token_factory_address`. On 2026-09-25 it listed one chain, Base (`8453`):
+Returns a `chains` array of `v1ChainContractAddresses` entries, each with `chain_id`, `chain`, `policy_registry_address`, `token_supply_manager_address`, and `token_factory_address`. `chain_id` is a decimal **string** (`"8453"`), not a JSON number, so compare it as a string or convert it first. A strict `entry.chain_id === 8453` never matches. On 2026-09-25 it listed one chain, Base (`8453`):
 
 | Field | Value |
 |-------|-------|
@@ -130,6 +171,8 @@ curl https://api.coinbase.com/v1/tokenized-stocks/metadata/TSLAc
 
 The document has `contract_address`, `name`, `symbol`, `description`, `image`, and `prospectus_url`, plus `adgm_isin` (the tokenized security's ADGM ISIN) when one is on file. Both URLs point back at this API and redirect to whatever asset is current, so they stay stable. A `prospectus_url` is always present, but that does not mean a PDF is cached right now. Check the cached prospectus list below before you rely on it.
 
+This endpoint is also the way to tell an unknown ticker from a missing PDF. The prospectus endpoint returns `404` for both. The metadata endpoint returns `200` for every live tokenized stock, whether or not a PDF is cached, and `404` (service code `5`) only when the ticker is unknown or not live. So call metadata first when the difference matters to you.
+
 ## Get token icon
 
 Pass the symbol with its suffix. Case does not matter, and the `.png` ending is optional.
@@ -138,7 +181,17 @@ Pass the symbol with its suffix. Case does not matter, and the `.png` ending is 
 curl -L https://api.coinbase.com/v1/tokenized-stocks/images/TSLAc.png --output TSLAc.png
 ```
 
-A hit returns HTTP `302` with the real image location in the `Location` header; `-L` tells curl to follow it. There is no JSON body. An unknown symbol gets `404`, and missing token data gets `503`, both as plain text.
+A hit returns HTTP `302` with the real image location in the `Location` header; `-L` tells curl to follow it. There is no JSON body. An unknown symbol, or a token with no icon, gets `404` with no `Location` header. Missing token data gets `503`, which is safe to retry. Both errors are plain text.
+
+To learn the image URL without downloading the PNG, make a `GET` with redirects turned off and read the `Location` header:
+
+```bash
+curl -sD - -o /dev/null https://api.coinbase.com/v1/tokenized-stocks/images/TSLAc
+```
+
+In Node.js, pass `{ redirect: "manual" }` to `fetch` and read `res.headers.get("location")` when `res.status === 302`. This does not work in a browser, where `fetch` hands back an opaque redirect that hides both the status and the header.
+
+`GET` works with or without the `.png` ending, but `HEAD` does not. A `HEAD` request (`curl -sI`) to `/images/TSLAc` returns `404`, while `/images/TSLAc.png` returns `302`. We confirmed both on 2026-12-18.
 
 ## Get token prospectus
 
@@ -148,7 +201,7 @@ Pass the ticker with its suffix. Case does not matter, the `.pdf` ending is opti
 curl -L https://api.coinbase.com/v1/tokenized-stocks/prospectus/TSLAc.pdf --output TSLAc.pdf
 ```
 
-A hit returns HTTP `302` to the approved prospectus PDF; on 2026-10-17 the TSLAc redirect pointed at a file on `adgm.com`. A malformed ticker gets `400`, and a ticker with no prospectus available gets `404`. Both errors are plain text, not JSON.
+A hit returns HTTP `302` to one PDF only: the first document in the order the cached list below uses, which puts the primary prospectus first. To see supplementary documents too, use the cached list. On 2026-10-17 the TSLAc redirect pointed at a file on `adgm.com`. A malformed ticker gets `400`. An unknown ticker, or one with no prospectus available, gets `404` with no `Location` header. Both errors are plain text, not JSON. As with icons, `HEAD` requests need the suffix: `HEAD /prospectus/TSLAc` returns `404`, while `HEAD /prospectus/TSLAc.pdf` returns the `302` (both checked on 2026-12-18). To read the PDF URL without downloading it, use the same no-redirect `GET` shown for icons.
 
 ## List cached prospectuses
 
@@ -156,9 +209,30 @@ A hit returns HTTP `302` to the approved prospectus PDF; on 2026-10-17 the TSLAc
 curl https://api.coinbase.com/v1/tokenized-stocks/prospectuses
 ```
 
-The body holds a `prospectuses` array in alphabetical order of the upper-cased ticker. Each item has a `ticker` and, if known, the underlying equity's `isin`. The tickers come back fully upper-cased (`AAPLC`, not `AAPLc`), which is fine because the prospectus endpoint ignores case. No PDF links are included; feed the ticker to the prospectus endpoint instead.
+The body holds a `prospectuses` array in alphabetical order of the upper-cased ticker. Each item has a `ticker`, the underlying equity's `isin` when known, and a `documents` array with the PDF links themselves. The tickers come back fully upper-cased (`SKYDC`, not `SKYDc`), so upper-case your own ticker before you look it up.
 
-The cache fills in the background. Until its first good refresh it can be empty, and then the `prospectuses` key can be absent altogether. This list tells you which prospectuses are on hand. It is not a list of tradable tokens. On 2026-10-17 it held 177 entries.
+Each entry in `documents` has a `type`, an `approval_date`, and a `url`. A ticker has one `primary` document and can also have any number of `supplementary` ones. The order is the primary first, then the newest approval date, then the URL. Here is one entry, trimmed from a live response:
+
+```json
+{
+  "ticker": "SKYDC",
+  "isin": "US69932A2042",
+  "documents": [
+    {
+      "type": "primary",
+      "approval_date": "2026-10-12",
+      "url": "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/coinbase-onchain-spv-ltd---prospectus-pskyc---12oct2026_10_12_2026_16-24-26.pdf"
+    },
+    {
+      "type": "supplementary",
+      "approval_date": "2026-10-19",
+      "url": "https://www.adgm.com/globalassets/market-disclosure/content/prospectus/coinbase-onchain-spv-ltd---supplementary-prospectus-pskyc---19oct2026_10_19_2026_13-29-29.pdf"
+    }
+  ]
+}
+```
+
+A ticker with no cached prospectus is simply missing from the array. The cache fills in the background. Until its first good refresh it can be empty, and then the `prospectuses` key can be absent altogether. This list tells you which prospectuses are on hand. It is not a list of tradable tokens. It held 177 entries on 2026-10-17 and 539 on 2026-12-18.
 
 ## List corporate actions
 
@@ -176,6 +250,8 @@ The newest first announcement comes first, and `id` breaks ties. Each list entry
 
 Pages hold `100` entries unless you set `page_size`, which tops out at `500`. If the response has a `next_page_token`, send it back as `page_token` and repeat the same `ticker` and `page_size` values.
 
+A valid live ticker with no corporate actions gets HTTP `200` and an empty `{}` body, with no `corporate_actions` key at all. Default the array yourself (for example `data.corporate_actions ?? []`).
+
 A negative `page_size` or a broken `page_token` gets `400`. A ticker that is unknown, or that belongs to a test or non-live token, gets `404`. Stale or unavailable data gets `503`.
 
 ## Get a corporate action
@@ -186,7 +262,25 @@ curl https://api.coinbase.com/v1/tokenized-stocks/corporate-actions/e82812a6-0b2
 
 That ID is a GOOGLc cash dividend. Get the ID from the UUID at the end of the `uri` in the token's onchain `Announcement` event. Do not use the event's `id` argument; it can be a plain number or carry a suffix like `:pre` or `-1`. The GOOGLc example shows why: its announcement history has one entry with ID `2097` and a second whose ID is the UUID. Announcements that have no addressable URI cannot be fetched here.
 
-The body is the action itself, not wrapped in a `corporate_action` key. It carries the token, a description, the status, the first announcement time, and the onchain announcements in time order. Announcement `block_number` values are decimal strings.
+The body is the action itself, not wrapped in a `corporate_action` key.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `id` | string | The action's UUID, which is also the last segment of `uri`. |
+| `uri` | string | Public URI of this action. |
+| `contract_address` | string | The token on Base. |
+| `symbol` | string | Token ticker. |
+| `description` | string | What the action is, such as `Cash Dividend` or `Stock Split`. |
+| `status` | string | `CORPORATE_ACTION_STATUS_ANNOUNCED` or `CORPORATE_ACTION_STATUS_APPLIED`. |
+| `announced_at` | string | RFC 3339 UTC time of the first onchain announcement. |
+| `applied_at` | string | RFC 3339 UTC time the multiplier change took effect. Absent until then. |
+| `multiplier_before` / `multiplier_after` | number | The multiplier on either side of the change, already normalized. Absent until applied. |
+| `announcement_tx_hash` | string | Hash of the **first** announcement transaction, the same as `announcements[0].tx_hash`. Present in both states. |
+| `execution_tx_hash` | string | Hash of the transaction that applied or scheduled the multiplier update. Absent while the action is only announced, or if it was cancelled first. |
+| `execution_block_number` | string | Block of that execution transaction, as a decimal string. Absent while only announced. |
+| `announcements` | object[] | Every onchain announcement, oldest first. Each has `announcement_id`, `description`, `tx_hash`, `block_number` (a decimal string), and `block_time`. |
+
+When you need the announcement transaction, read `announcement_tx_hash` directly. Do not take it from `execution_tx_hash`, and do not scan `announcements` for it. An action announced in one transaction and applied in another shows both: in the GOOGLc example, `announcements[0].tx_hash` is the announcement and the second entry's hash equals `execution_tx_hash`.
 
 - `CORPORATE_ACTION_STATUS_ANNOUNCED`: published, but the token's multiplier has not changed yet. A scheduled ERC-8056 update sits in this state until its effective time arrives. It then flips to applied on its own, and no onchain event marks the moment.
 - `CORPORATE_ACTION_STATUS_APPLIED`: the multiplier change is in effect. Only in this state are `applied_at`, `multiplier_before`, and `multiplier_after` filled in. For an instant update, `applied_at` is the block time of the announcement. For a scheduled update, it is the scheduled effective time.
@@ -199,7 +293,7 @@ The multiplier values are already converted out of their 18-decimal fixed-point 
 curl https://api.coinbase.com/v1/tokenized-stocks/nav-feeds
 ```
 
-Returns a `nav_feeds` array sorted by token contract address. Each entry pairs a `contract_address` (the token) with its `nav_feed_address` (the Chainlink NAV price feed). Both are EIP-55 checksummed. Only tokens with a configured feed get an entry. A token with no feed can show a zero `nav_price` and no `nav_price_updated_at` in the list endpoint, so use this endpoint to tell "no feed" apart from "price is zero", or to read the feed onchain yourself.
+Returns a `nav_feeds` array sorted by token contract address. Each entry pairs a `contract_address` (the token) with its `nav_feed_address` (the Chainlink NAV price feed). Both are EIP-55 checksummed. Only tokens with a configured feed get an entry, so a missing entry means no feed. The addresses are checksummed, so lower-case both sides before you match them against an address from your own code. A token with no feed can show a zero `nav_price` and no `nav_price_updated_at` in the list endpoint, so use this endpoint to tell "no feed" apart from "price is zero", or to read the feed onchain yourself.
 
 ## Errors
 
@@ -211,7 +305,7 @@ The JSON endpoints report failures as an object with `code` and `message`. `code
 
 | HTTP status | `code` | When |
 |-------------|--------|------|
-| `400` | `3` | Bad input: malformed page token, negative page size, invalid contract address, or malformed corporate action UUID. |
+| `400` | `3` | Bad input: malformed page token, a negative or non-integer page size, a bad `include_zero_supply` value, a repeated query parameter, an invalid contract address, or a malformed corporate action UUID. |
 | `404` | `5` | The token, ticker, or corporate action is unsupported or does not exist. |
 | `503` | `14` | Data the request needs is temporarily unavailable. |
 

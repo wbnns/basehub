@@ -85,13 +85,21 @@ Halts and slow inclusion are announced on [status.base.org](https://status.base.
 
 The [proposer](/specifications/proposer/) publishes Base state to Ethereum by opening dispute games through the `DisputeGameFactory` contract. If it stops, Base itself carries on: blocks, transactions, and deposits are unaffected. What stalls is the canonical withdrawal path. A withdrawal can only be proven against a dispute game that covers the L2 block where it started (see [Bridging and Withdrawals](/network/bridging-and-withdrawals/)). When new games appear again, the backlog of withdrawals can be proven against them.
 
-To see when the latest game was opened on Base Mainnet, read the last entry of the `DisputeGameFactoryProxy` on Ethereum. `gameAtIndex` hands back the game type, the creation timestamp, and the game address. Watching the factory's `DisputeGameCreated` events works too.
+To see the latest Base Mainnet proposal, read the last entry of the `DisputeGameFactoryProxy` on Ethereum. `gameAtIndex` hands back the game type, the creation timestamp, and the game address. Then call `l2SequenceNumber()(uint256)` on that game to get the highest Base block it covers. Watching the factory's `DisputeGameCreated` events works too.
 
 ```bash
 FACTORY=0x43edB88C4B80fDD2AdFF2412A7BebF9dF42cB40e
 COUNT=$(cast call $FACTORY "gameCount()(uint256)" --rpc-url $ETH_RPC_URL | awk '{print $1}')
-cast call $FACTORY "gameAtIndex(uint256)(uint32,uint64,address)" $((COUNT - 1)) --rpc-url $ETH_RPC_URL
+LATEST=$(cast call $FACTORY "gameAtIndex(uint256)(uint32,uint64,address)" $((COUNT - 1)) --rpc-url $ETH_RPC_URL)
+echo "$LATEST"
+GAME=$(echo "$LATEST" | tail -n 1)
+cast call "$GAME" "l2SequenceNumber()(uint256)" --rpc-url $ETH_RPC_URL
 ```
+
+That number tells you whether a withdrawal started in Base block `B` can be proven against this game yet:
+
+- **`l2SequenceNumber` is `B` or higher:** the game's checkpoint includes your block. You still need a respected, valid game that has not gone to `CHALLENGER_WINS` (`status()` is not `1`), plus valid output-root and withdrawal inclusion proofs. See [Bridging and Withdrawals](/network/bridging-and-withdrawals/).
+- **`B` is higher than `l2SequenceNumber`:** this game does not reach your block. The factory stores games in the order they were created, not in L2 block order, so look at other recent games or the `DisputeGameCreated` events before you conclude nothing covers it. During a stall, wait for a new game that reaches block `B`.
 
 In normal operation a new proposal lands every 20 to 60 minutes or so. A gap of several hours since the last game is a sign that proposals have stalled. Stalls can show up as incidents on [status.base.org](https://status.base.org); the October 8 to 9, 2026 halt is in BaseHub's [Incident History](/network/incident-history/).
 

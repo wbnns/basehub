@@ -2,6 +2,8 @@
 title: Tokenized Stocks
 description: Integrating tokenized equities on Base — B20 multipliers, transfer policies, corporate actions, Chainlink price feeds, and the deployed token addresses.
 sources:
+- docs.base.org:specifications/b20/tokenized-stocks
+- docs.base.org:build-on-base/integrate-defi/integrate-tokenized-stocks
 - base/docs:docs/build-on-base/integrate-defi/list-tokenized-stocks.mdx
 - base/docs:docs/sdks/tokenized-stocks/overview.mdx
 ---
@@ -103,6 +105,25 @@ Secondary trading is permissionless — holding and trading require no gating. K
 <Aside type="note">
 Do not expect a verified contract on Basescan. These tokens run as B20 native precompiles. Nothing is deployed per asset, so no bytecode exists to verify and no per-address source listing appears. Every token shares one implementation. It went live with the Beryl upgrade, audited by Base and by Spearbit, and bug-bounty coverage continues — Cantina on the contract side, HackerOne for offchain and infrastructure.
 </Aside>
+
+## Trading, borrowing, and earning
+
+Upstream now has a short [integration guide](https://docs.base.org/build-on-base/integrate-defi/integrate-tokenized-stocks) for apps that want to let users trade, borrow against, or earn on these tokens. None of the three runs on a Base or Coinbase service. Each one goes through an independent protocol.
+
+**Trading through 0x.** The [0x Swap API](https://docs.0x.org/evm/0x-swap-api/introduction) is a third-party aggregator that finds liquidity across Base exchanges and returns a transaction for the user's wallet to sign. It blocks tokenized real-world assets until you opt in, so [turn on RWA trading](https://docs.0x.org/rwa/rwa/guides/enable-rwa-trading) for your team in the 0x Dashboard first. From then on a stock is just another token: put its contract address in `buyToken` or `sellToken`. Add `swapFeeRecipient` and `swapFeeBps` to take your own cut of each trade (`swapFeeBps=25` is 0.25%). The usual flow applies: `/price` is only an estimate, so fetch a firm `/quote` with the same parameters, approve only `issues.allowance.spender` for the sell amount, get a fresh quote, simulate it, and then ask for a signature. [DeFi Integrations](/integration-guides/defi-integrations/) covers the approval hazards.
+
+**Borrowing USDC against stocks.** [Aave V4](https://aave.com/docs/aave-v4), an independent lending protocol, takes selected tokenized stocks as collateral in its **Coinbase Stocks** market on Base, with no wrapper token. Upstream's example posts 2 `TSLAc` and borrows 200 USDC, using Aave's AaveKit SDK in TypeScript or its GraphQL API from other languages. Both build the transactions, approvals included, for the wallet to sign. This is Aave's own market, separate from the Aave route the [Base Earn API](/api-reference/base-earn-api/) still lists as coming soon.
+
+<Aside type="caution">
+A stock-backed loan can be liquidated. If the stock falls and the health factor drops below 1, liquidators repay part of the debt and take collateral in return. Show the health factor before every borrow. Aave prices this collateral with the same 24/5 Chainlink equity feeds described below, and it pauses a stock's reserve while that stock has a corporate action under way.
+</Aside>
+
+**Earning.** There are two kinds of yield, and collateral earns neither:
+
+- **Dividends** need no action from anyone. The issuer reinvests cash dividends, after withholding and fees, by raising the multiplier, so the holder's share count grows by itself. Show them through the [corporate actions endpoints](/api-reference/tokenized-stocks-api/#list-corporate-actions).
+- **Interest** goes to users who supply USDC to Aave's Coinbase Stocks market. Borrowers pay it at a variable rate. Use the same supply call as for collateral, on the USDC reserve with `enableCollateral: false`.
+
+Stocks posted as collateral earn no interest.
 
 ## Price feeds
 

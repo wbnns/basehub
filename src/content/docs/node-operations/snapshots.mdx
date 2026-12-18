@@ -56,18 +56,19 @@ The unified `base` binary did not register these defaults until recently. On an 
 
    The namespaced column keeps its `base-` prefix so these values cannot be confused with the Ethereum L1 chain names that share the same ecosystem. The selector column is the short form the unified `base` binary exposes. Read `mainnet` carefully: within Base tooling it resolves to Base Mainnet, never to Ethereum Mainnet. The two sets are kept deliberately separate, so a parser that only understood one of them used to reject the other. Every Base entry point now resolves both, which means a `--chain` value you learned from one command carries over to the rest. `base_sepolia` with an underscore also still works as a legacy alias, and `dev` selects the local devnet.
 
-3. **Download the snapshot.** V2 snapshots are no longer a single archive — they're broken into many small, segmented files. The CLI advertises just one `archive` snapshot because it holds every file; `full` and `minimal` simply pull progressively smaller subsets of it. Pick the configuration that fits your node from the table below.
+3. **Download the snapshot.** V2 snapshots are no longer a single archive — they're broken into many small, segmented files. `--archive` pulls every main database file, `--full` and `--minimal` pull progressively smaller subsets, and adding `--proofs` brings in the separate proofs database as well. Pick the configuration that fits your node from the table below.
 
    | Config      | Flag        | Mainnet size | What you get | Use when |
    |-------------|-------------|--------------|--------------|----------|
-   | **Minimal** | `--minimal` | ~782.5 GB | The leanest bootable set: current state and headers, carrying only the history that's strictly required. | Best when you want the quickest, lightest download and have no need for historical data. |
-   | **Full**    | `--full`    | ~792.7 GB | Everything a default full node prunes down to — state, headers, and a capped span of recent transactions, receipts, and history. | Best for running an ordinary full node without holding the entire archive. |
-   | **Archive** | `--archive` | ~4.3 TB | The complete dataset — every transaction, receipt, and account/storage record, with nothing pruned. | Best when you need the full history, such as for archive queries or indexing. |
-   | **Archive + Proofs** | `--archive --proofs` | ~4.9 TB | The Archive set plus the proofs database used by the historical proofs ExEx. | Best when you run that ExEx and want to skip its 24-48 hour backfill. |
+   | **Minimal** | `--minimal` | ~770 GB | The leanest bootable set: current state and headers, with a main database retention of 10,064 blocks (about 34 minutes at 200ms blocks). | Best when you want the quickest, lightest download and have no need for historical data. |
+   | **Full**    | `--full`    | ~1.5 TB | State, headers, RocksDB history indices (`base/base` v1.7.0 and later), and the last **13,392,000 blocks** (31 days at 200ms blocks) of block bodies, receipts, and account and storage history. | Best for running an ordinary full node without holding the entire archive. |
+   | **Full + Proofs** | `--full --proofs` | ~2.1 TB | The Full set plus the proofs database used by the [historical proofs ExEx](/getting-started/running/). | Best when you run that ExEx with a `--proofs-history.window` shorter than Full's 31-day retention, which includes the default 15-day window. |
+   | **Archive** | `--archive` | ~4.5 TB | The complete dataset — every transaction, receipt, and account/storage record, with nothing pruned. | Best when you need the full history, such as for archive queries or indexing. |
+   | **Archive + Proofs** | `--archive --proofs` | ~5.1 TB | The Archive set plus the proofs database. | Best when your `--proofs-history.window` is 13,392,000 blocks (31 days) or longer, or you need full archive history as well. |
 
-   The sizes are rough Base Mainnet numbers, and they only go up. [chain.base.org/snapshots](https://chain.base.org/snapshots) shows the current figures.
+   The sizes are rough Base Mainnet numbers for `base/base` v1.7.0, and they only go up. [chain.base.org/snapshots](https://chain.base.org/snapshots) shows the current size of each part.
 
-   These three presets are just the ready-made defaults published at [chain.base.org/snapshots](https://chain.base.org/snapshots). If none of them matches your retention needs, you can still supply custom pruning flags through the [`RETH_PRUNING_ARGS` variable](https://github.com/base/base/blob/v1.7.0/.env.mainnet#L38) in `.env.mainnet` (or `.env.sepolia`) — but to do so you must pull the archival snapshot first and then apply your own pruning arguments on top of it.
+   These presets are just the ready-made defaults published at [chain.base.org/snapshots](https://chain.base.org/snapshots). If none of them matches your retention needs, you can still supply custom pruning flags through the [`RETH_PRUNING_ARGS` variable](https://github.com/base/base/blob/v1.7.0/.env.mainnet#L38) in `.env.mainnet` (or `.env.sepolia`) — but to do so you must pull the archival snapshot first and then apply your own pruning arguments on top of it.
 
    <Aside type="note">
    Confirm you have room on disk for both the download itself and its unpacked contents — extraction produces significantly more data than the snapshot you pulled.
@@ -79,6 +80,9 @@ The unified `base` binary did not register these defaults until recently. On an 
 
    # Full node on Base Sepolia
    base-reth-node download --full --datadir ./reth-data --chain base-sepolia --resumable
+
+   # Full node with proofs on Base Mainnet
+   base-reth-node download --full --proofs --datadir ./reth-data --chain base --resumable
 
    # Archive node with proofs on Base Mainnet
    base-reth-node download --archive --proofs --datadir ./reth-data --chain base --resumable
@@ -97,16 +101,17 @@ The unified `base` binary did not register these defaults until recently. On an 
    base-reth-node download --full --datadir ./reth-data --chain base --download-concurrency 32
    ```
 
-5. **Start the node.** With the snapshot data in place, return to the root of your Base node folder and bring it up:
+5. **Start the node.** With the snapshot data in place, bring the node up from the `base/base` directory. `docker compose up` assumes Base Mainnet (`.env.mainnet`), so set `NETWORK_ENV=.env.sepolia` if your snapshot is for Base Sepolia:
 
    ```bash
-   cd ..
-
-   # Pull the published image
+   # Base Mainnet, prebuilt image
    docker compose up
 
-   # Or compile the base/base tree locally
+   # Base Mainnet, compiled from the base/base tree
    docker compose up --build
+
+   # Base Sepolia (add --build to compile locally)
+   NETWORK_ENV=.env.sepolia docker compose up
    ```
 
    Plain `docker compose up` runs the prebuilt image. Add `--build` only if you want to compile the `base/base` source tree on your own machine.
@@ -117,25 +122,37 @@ The unified `base` binary did not register these defaults until recently. On an 
 
 ## Proofs snapshots
 
-Proofs data now ships as part of the V2 snapshot set, so the old `aria2c` archive downloads and manual `tar` extraction are gone. If you run the [historical proofs ExEx](/getting-started/running/), pick the **Archive + Proofs** preset. It carries the proofs database next to the full Archive data and lets you skip the 24-48 hour backfill:
+Proofs data now ships as part of the V2 snapshot set, so the old `aria2c` archive downloads and manual `tar` extraction are gone. If you run the [historical proofs ExEx](/getting-started/running/), add `--proofs` to `--full` or `--archive` and you skip the 24-48 hour backfill. Which base to pick depends on your proofs window:
+
+- **Full + Proofs** fits when `--proofs-history.window` is shorter than Full's 13,392,000-block (31-day) retention. The default window of 6,480,000 blocks (15 days) is in that range.
+- **Archive + Proofs** fits when the window is 13,392,000 blocks or longer, or when you also want the full archive history.
 
 ```bash
+# Full + Proofs
+base-reth-node download --full --proofs --datadir ./reth-data --chain base --resumable
+
+# Archive + Proofs
 base-reth-node download --archive --proofs --datadir ./reth-data --chain base --resumable
 ```
 
-The proofs database lands in the same data directory as everything else, so there is nothing to unpack or move. Carry on from **Start the node** above.
+The proofs database lands in a `proofs` folder inside the same data directory as everything else, so there is nothing to unpack or move. Carry on from **Start the node** above.
 
 ## FAQ
 
 **What actually separates a Full node from a Minimal one?**
 
-In Reth, "full" is not a separate node type — it is just a pruned node configured with a specific preset. Reth's `--full` preset keeps the most recent **10,064 blocks**, which is roughly 1.4 days on Ethereum at 12-second blocks. On Base, with 200ms blocks since Denim, the same count covers only about 34 minutes (10,064 × 0.2 s ≈ 2,013 s).
+In Reth, neither is a separate node type. Both are pruned nodes, and they differ only in how much of the main database they keep:
+
+- **Full (`--full`):** from `base/base` [v1.5.0](https://github.com/base/base/releases/tag/v1.5.0), `base-reth-node` replaces upstream Reth's 10,064-block full-node retention with **13,392,000 blocks**. At 200ms blocks that is 31 days (13,392,000 × 0.2 s = 2,678,400 s).
+- **Minimal (`--minimal`):** keeps upstream Reth's floor of **10,064 blocks** for block bodies and account and storage history, which is only about 34 minutes on Base (10,064 × 0.2 s ≈ 2,013 s). Transaction lookup and sender recovery are fully pruned.
+
+Earlier versions of this page said a Base full node keeps only 10,064 blocks. That was upstream Reth's default, not what `base-reth-node` does since v1.5.0.
 
 For a tier-by-tier breakdown of exactly what each one holds on disk, Reth's own [storage documentation](https://reth.rs/run/storage/minimal) is the reference to work from.
 
 **I was already running a pruned node on v1 storage. How do I bring that setup over to v2?**
 
-It comes down to how far back your pruning distance reached. If it extended past 10,064 blocks, the Full snapshot cannot carry you — that window is all it holds, and everything older is simply absent. Pull the Archive snapshot instead, then layer your pruning arguments on top of it.
+It comes down to how far back your retention reached. If it kept more than **13,392,000 blocks** (31 days at 200ms blocks), the Full snapshot cannot carry you — that window is all it holds, and everything older is simply absent. Pull the Archive snapshot instead, then set your pruning arguments with `RETH_PRUNING_ARGS`. If 13,392,000 blocks or fewer is enough, start from the Full snapshot.
 
 **I'm seeing "Archive extracted, but output verification failed." What went wrong?**
 

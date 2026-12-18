@@ -2,6 +2,7 @@
 title: Builder Codes
 description: Attribute onchain activity to an app, wallet, or agent with ERC-8021 calldata suffixes — client setup for Wagmi and Viem, the wallet-side capability, and the agent registration API.
 sources:
+- docs.base.org:specifications/builder-codes/for-app-developers
 - base/docs:docs/base-chain/specs/reference/builder-codes/overview.mdx
 - base/docs:docs/base-chain/specs/reference/builder-codes/app-developers.mdx
 - base/docs:docs/base-chain/specs/reference/builder-codes/wallet-developers.mdx
@@ -188,7 +189,7 @@ export const walletClient = createWalletClient({
 });
 ```
 
-`sendTransaction` and `writeContract` on this client add the suffix for you. `sendCalls` passes it on to the wallet as the `dataSuffix` capability instead:
+`sendTransaction` and `writeContract` on this client add the suffix for you. `sendCalls` passes it on to the wallet as the `dataSuffix` capability instead. That only works when the client talks to a real wallet, so for `sendCalls` give it a wallet-backed transport such as `custom(window.ethereum)` or a smart wallet provider rather than plain `http()`. (Upstream's server-side example signs with an EOA loaded from a `PRIVATE_KEY` environment variable. Keep that key on the server, never in browser code.)
 
 ```typescript
 // send-transaction.ts
@@ -317,6 +318,34 @@ Two independent checks:
 2. **The validation tool** — paste a transaction or UserOperation hash into [Builder Code Validation](https://builder-code-checker.vercel.app/), pick the transaction type, and press **Check Attribution**.
 
 Upstream used to list the base.dev dashboard as a third check. It removed that step on 2026-10-01, so rely on the onchain data instead.
+
+## Querying attribution with SQL
+
+If you would rather not run an indexer, the [CDP SQL API](https://docs.cdp.coinbase.com/data/sql-api/builder-codes) already indexes Builder Code attribution on Base. Two tables hold it:
+
+| Table | What it covers | Builder Code column |
+|---|---|---|
+| `base.transaction_attributions` | EOA transactions | `builder_code`, with one row per code, so count `DISTINCT transaction_hash` |
+| `base.decoded_user_operations` | ERC-4337 user operations | `builder_codes`, an array, so match it with `has(builder_codes, '...')` |
+
+Watch the `action` column in both tables. `1` means a record was added to the chain, and `-1` means a re-org took it out. A re-org does not delete the original `1` row; it adds a `-1` row next to it. So `WHERE action = 1` still counts records that a re-org removed. To get re-org-safe numbers, group by record and keep only groups whose `SUM(action)` is above `0`:
+
+```sql
+SELECT
+  day,
+  COUNT(*) AS transactions
+FROM (
+  SELECT transaction_hash, toDate(block_timestamp) AS day
+  FROM base.transaction_attributions
+  WHERE builder_code = 'YOUR-BUILDER-CODE'
+  GROUP BY transaction_hash, day
+  HAVING SUM(action) > 0
+)
+GROUP BY day
+ORDER BY day DESC;
+```
+
+You can try queries in the [SQL Playground](https://portal.cdp.coinbase.com/onchain-tools/sql-api) in CDP Portal with no API key, or call the API from code with a free CDP Client API key. The tables tell you which actions carry your code. For the sender, the status, and the amounts moved, read each transaction and its receipt as described below.
 
 ## Measuring your own users
 

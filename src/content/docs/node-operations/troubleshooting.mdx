@@ -75,6 +75,7 @@ Before chasing specific issues, work through these baseline checks.
 - **Issue:** High CPU, RAM, or disk I/O usage.
   - **Check:** Hardware against the [performance tuning](/node-operations/performance-tuning/) recommendations, and upgrade if needed. Local NVMe SSDs are critical.
   - **Check:** Client logs for specific bottlenecks or errors.
+  - **Check:** If the node answers `debug_*` or `trace_*` calls, switch to `callTracer` instead of the default opcode tracer, cap concurrency with `--rpc.max-tracing-requests`, or move heavy tracing to its own node. See [tracing performance](/node-operations/performance-tuning/#tracing-performance).
 
 ### Snapshot restoration
 
@@ -113,7 +114,7 @@ Refer to the [Snapshots](/node-operations/snapshots/) guide for the canonical pr
   - **Check:** Ingress ports `30303` (TCP/UDP) and `9222` (TCP/UDP for Reth discv5) are reachable from the public internet through any host firewall and upstream network filtering.
   - **Check:** Outbound traffic to ports `30301` (TCP/UDP) and `9200` (UDP) is permitted. These are the Base bootnode endpoints — if egress to them is blocked, the node has no entry point into peer discovery and will report zero peers even when ingress rules look correct.
   - **Check:** Node logs for P2P errors.
-  - **Action:** Behind NAT, set `--nat=extip:<your-ip>` via `ADDITIONAL_ARGS` in `.env` (see [advanced configuration](/getting-started/running/)).
+  - **Action:** Behind NAT, pass `--nat=extip:<your-ip>` to `base-reth-node node` directly, or add it to the `exec "$BINARY" node` line in `etc/scripts/node/execution-entrypoint`. Setting it through `ADDITIONAL_ARGS` in `.env` does nothing, because the stock entrypoint clears `ADDITIONAL_ARGS` when it starts (see [advanced configuration](/getting-started/running/)).
 
 - **Issue:** Port conflicts in logs or `docker compose up` fails.
   - **Check:** Other host services using the default ports (`8545`, `8546`, `8551`, `6060`, `7545`, `30303`):

@@ -2,6 +2,7 @@
 title: Azul Node Upgrade Guide
 description: Migrate a Base node to base-reth-node and base-consensus for the Azul hardfork, including the op-node to base-consensus environment variable mapping.
 sources:
+- docs.base.org:upgrades/azul/node-upgrade
 - base/docs:docs/base-chain/specs/upgrades/azul/node-upgrade.mdx
 ---
 
@@ -38,12 +39,19 @@ Operators already on OP Reth through the compose setup only need to update — t
 
 2. Move to [base/base](https://github.com/base/base), which now publishes the operator node, and update it:
 
-   ```bash
-   # Coming from a base/node clone? Clone base/base next to it and bring your env file across:
-   git clone https://github.com/base/base.git
-   cp ../node/.env.mainnet ./base/.env.mainnet   # or .env.sepolia
+   Coming from a `base/node` clone? Go to the folder above it, clone `base/base` next to it, copy your env file across, and move `./reth-data` into `./base`. If you would rather leave the data where it is, set `HOST_DATA_DIR=../node/reth-data` when you run `docker compose`:
 
-   # Already tracking base/base:
+   ```bash
+   cd ..
+   git clone https://github.com/base/base.git
+   cp ./node/.env.mainnet ./base/.env.mainnet   # or .env.sepolia
+   mv ./node/reth-data ./base/reth-data         # or set HOST_DATA_DIR=../node/reth-data
+   cd base
+   ```
+
+   Already tracking `base/base`? From inside `./base`:
+
+   ```bash
    git pull origin main
    ```
 
@@ -87,19 +95,17 @@ Operators already on OP Reth through the compose setup only need to update — t
 
 ## Migrating the consensus layer
 
-Swap `op-node` for `base-consensus` by updating environment variables.
+The `base/base` compose setup now runs `base-consensus` for the `node` service on its own, and `op-node` is no longer supported. Older instructions told you to set `USE_BASE_CONSENSUS=true`; that step is gone.
 
-1. Set `USE_BASE_CONSENSUS=true` in your `.env` file.
+1. Add the new `BASE_NODE_*` environment variables to `.env.mainnet` (or `.env.sepolia`), using the mapping below.
 
-2. Add the new `BASE_NODE_*` environment variables (mapping below).
-
-3. Restart your node:
+2. Restart your node:
 
    ```bash
    docker compose up
    ```
 
-4. Verify:
+3. Verify:
    - Tail the consensus logs: `docker compose logs -f node`
    - Confirm sync status: `optimism_syncStatus` still responds
 

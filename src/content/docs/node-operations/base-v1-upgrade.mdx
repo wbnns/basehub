@@ -2,6 +2,7 @@
 title: Base Azul Upgrade
 description: Migrate Base nodes to base-reth-node and base-consensus ahead of the Azul network upgrade, with environment variable mappings and timelines.
 sources:
+- docs.base.org:upgrades/azul/node-upgrade
 - base/docs:docs/base-chain/node-operators/base-v1-upgrade.mdx
 ---
 
@@ -95,19 +96,17 @@ If you already run OP Reth through the compose setup, updating to the latest rel
 
 ## Migrating the consensus layer
 
-Replace `op-node` with `base-consensus` by updating your environment variables.
+The `base/base` compose setup now runs `base-consensus` for the `node` service on its own, and `op-node` is no longer supported. You no longer need to set `USE_BASE_CONSENSUS=true`.
 
-1. Set `USE_BASE_CONSENSUS=true` in your `.env` file.
+1. Update `.env.mainnet` (or `.env.sepolia`) with the new `BASE_NODE_*` variables (see the mapping below).
 
-2. Update `.env` with the new `BASE_NODE_*` variables (see the mapping below).
-
-3. Restart:
+2. Restart:
 
    ```bash
    docker compose up
    ```
 
-4. Verify:
+3. Verify:
    - Tail consensus logs: `docker compose logs -f node`
    - Confirm sync status: `optimism_syncStatus` continues to work
 

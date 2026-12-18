@@ -63,7 +63,7 @@ Each `eth_getBalance` call covers a single address. To take a balance snapshot a
 
 For balances over time, such as a time-weighted average, repeat the snapshot at fixed time steps. Pick each snapshot block by its timestamp, not by counting blocks. Since [Denim](/specifications/denim-200ms-blocks/), Base makes a block every 200ms instead of every 2 seconds, so a fixed number of blocks no longer equals a fixed span of time.
 
-Reads at older blocks need a node that keeps historical state. A Reth full node holds only the last 10,064 blocks, which is about 34 minutes on Base. An archive node holds everything. The [snapshots](/node-operations/snapshots/) page explains the difference.
+Reads at older blocks need a node that keeps historical state. A `base-reth-node` full node (v1.5.0 or later) keeps the last 13,392,000 blocks, which is 31 days on Base. A minimal node keeps only 10,064 blocks, about 34 minutes. An archive node holds everything. The [snapshots](/node-operations/snapshots/) page explains the difference.
 
 <Aside type="note">
 A balance snapshot is just a set of RPC reads. It is not an attestation. Base offers no service that attests, audits, or certifies balances across the wallets of an organization.

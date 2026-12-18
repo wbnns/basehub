@@ -105,6 +105,14 @@ curl -X POST https://micropayments.sepolia.base.org/v1/receipts:verify \
 | Withdrawals | 1 per account per epoch | `409 withdrawal_pending`; try again next epoch. |
 | Epoch length | 60 seconds | Received USDC moves from `open.received` to `open.spendable` when the epoch closes. |
 
+The seller always gets the full price. Base works out the fee for each seller credit on its own, applying the minimum and the maximum to that credit, then adds the credits up and rounds the total fee up to the next atomic unit once per payment. Three single-seller payments show the three regimes:
+
+| Price (USDC) | Buyer fee (USDC) | Buyer pays (USDC) |
+|---|---|---|
+| `0.00001` | `0.000001` (the minimum applies) | `0.000011` |
+| `0.001` | `0.00001` (1%) | `0.00101` |
+| `0.1` | `0.0001` (the maximum applies) | `0.1001` |
+
 ## Settlement contract
 
 Onchain calls go to the `settlement` address that `GET /v1/deployment` returns:

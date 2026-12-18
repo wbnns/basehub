@@ -49,3 +49,47 @@ Restore from a recent [snapshot](/node-operations/snapshots/) to dramatically sh
 The [base/base](https://github.com/base/base) repository carries the current stable client configurations and run instructions.
 
 Reth is currently the most performant Base client, and ongoing optimization work is concentrated there. Background on the move to Reth: [Scaling Base with Reth](https://blog.base.dev/scaling-base-with-reth).
+
+## Tracing performance
+
+Every `debug_*` and `trace_*` call on `base-reth-node` replays transactions through the EVM. With [200ms blocks](/specifications/denim-200ms-blocks/) the node imports five blocks a second, so a burst of unthrottled or opcode-level tracing can starve block import and head reads.
+
+### Pick a light tracer
+
+For `debug_traceBlockByHash`, `debug_traceBlockByNumber`, and `debug_traceTransaction`, ask for `callTracer` unless you really need opcodes:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "debug_traceBlockByHash",
+  "params": ["<blockHash>", { "tracer": "callTracer" }],
+  "id": 1
+}
+```
+
+- **`callTracer`** keeps only call frames, plus logs if you set `"withLog": true` in `tracerConfig`. Add `"onlyTopCall": true` when internal calls do not matter to you.
+- **The default struct log tracer** runs when `tracer` is missing or empty. It records every EVM opcode step, with stack and storage data by default, so it costs far more CPU and memory and returns much bigger JSON than `callTracer`. If you have to use it, turn off the fields you do not need.
+
+### Cap concurrent tracing
+
+`base-reth-node` puts all `debug_*` and `trace_*` requests behind one shared semaphore, sized by `--rpc.max-tracing-requests <COUNT>`. The minimum is `1`, and `0` is refused. In `base/base` v1.7.0 the default is `max(available_parallelism - 2, 2)`, which leaves two cores free for everything else. If the node cannot read its core count, it falls back to `25`.
+
+### Keep heavy tracing off your main nodes
+
+- **General RPC and sync nodes:** take `debug` out of `--http.api` and `--ws.api`, so a trace burst cannot stall block import. The default Docker Compose entrypoint turns `debug` on for both.
+- **Dedicated trace nodes:** start from an [archive snapshot](/node-operations/snapshots/) if you trace blocks outside the pruned window, cap concurrency with `--rpc.max-tracing-requests`, and keep the endpoint private.
+
+### Setting the flag with the stock entrypoint
+
+The `base/base` [`etc/scripts/node/execution-entrypoint`](https://github.com/base/base/blob/v1.7.0/etc/scripts/node/execution-entrypoint) has no environment variable for `--rpc.max-tracing-requests`. It also does not pass `"$@"` through, and it sets `ADDITIONAL_ARGS=""` when it starts, so putting the flag in `ADDITIONAL_ARGS` in `.env.mainnet` has no effect. Two ways work:
+
+- **Running `base-reth-node` yourself:** pass `--rpc.max-tracing-requests=<COUNT>` to `base-reth-node node`, or override the `execution` service `command` in `docker-compose.yml` so it runs `./base-reth-node node` directly.
+- **Using the `base/base` Docker Compose setup:** add the flag to the `exec "$BINARY" node` command in the entrypoint, then rebuild with `docker compose up --build`. Keep in mind that a later `git pull` of `base/base` can overwrite your edit to that script.
+
+```bash
+exec "$BINARY" node \
+  ...
+  --port="$P2P_PORT" \
+  --rpc.max-tracing-requests=8 \
+  $ADDITIONAL_ARGS
+```
