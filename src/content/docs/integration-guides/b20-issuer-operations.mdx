@@ -58,6 +58,7 @@ Seize reads its own scope and ignores the transfer scopes. Two common setups lea
 
 - **Stablecoin blocklist.** A blocklist bound to `TRANSFER_SENDER_POLICY` stops the holder's outgoing transfers. To make the same account seizable, also bind that blocklist to `SEIZE_EXEMPT_POLICY`. One list then both freezes and exposes the account.
 - **Asset allowlist.** Taking a holder off an eligibility allowlist freezes their transfers. It does not make them seizable. You need a separate blocklist on `SEIZE_EXEMPT_POLICY` with that holder on it.
+- **A sanctions freeze on a scope that already has a holder policy.** A plain blocklist on the sender and receiver scopes only works where no holder policy is bound. If a KYC allowlist already sits on the scope, swapping in the blocklist would drop the KYC check. Keep both lists and bind an `INTERSECT` composite of the allowlist and the sanctions blocklist instead.
 
 ### The call
 
@@ -102,7 +103,7 @@ IB20(token).burnWithMemo(100e6, bytes32("cancel-2026-07"));
 
 Some issuers want every transfer to go through a designated account, such as a transfer agent, even when both sides are eligible holders. `TRANSFER_EXECUTOR_POLICY` checks the initiator (`msg.sender`), separately from the sender and receiver scopes.
 
-<Aside type="caution" title="The full behaviour starts at Denim">
+<Aside type="caution" title="The full behavior starts at Denim">
 Upstream's new guide describes the executor check as applying to every transfer, with no exception for a holder moving their own tokens. In the node source that is B20 logic version 3, which activates at **Denim**. Before Denim (Beryl and Cobalt), the check runs only on `transferFrom`, and only when the caller differs from `from`. A holder's own `transfer` skips it. Upstream does not mention the gate.
 </Aside>
 
@@ -142,7 +143,7 @@ Typical uses:
 
 ## Schedule a multiplier update
 
-The multiplier changes what holders *see*, not what they hold. Raw `balanceOf`, `totalSupply`, and transfer amounts never move, so DeFi that reads raw units keeps working. Only the UI views apply it: `balanceOfUI(account)` equals `balanceOf(account) * uiMultiplier() / 1e18`.
+The multiplier changes what holders *see*, not what they hold. Raw `balanceOf`, `totalSupply`, and transfer amounts never move, so DeFi that reads raw units keeps working. Only the UI views apply it: `balanceOfUI(account)` equals `balanceOf(account) * uiMultiplier() / 1e18`. `toScaledBalance(rawBalance)` applies the same math to any raw amount: `rawBalance * uiMultiplier() / WAD_PRECISION`. The division rounds down, so the scaled view can lose at most one unit. When `uiMultiplier() != WAD_PRECISION`, converting back with `fromUIAmount` can return a little less than the raw amount you started with.
 
 An asset holds at most **one** pending update:
 

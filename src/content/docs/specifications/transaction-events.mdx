@@ -109,7 +109,7 @@ On the Rust side, the `TransactionEvent::validate` helper rejects a mismatched s
 
 ## Local Devnet Verification
 
-Journaling is split across two devnet layers. The core devnet — `just devnet up` or `just devnet up-single` — switches on durable node journals for `base-client` and `base-builder`, which write their JSONL under `.devnet/transaction-events/`. The tx-observability overlay then layers the collection side on top: a Vector shipper, a local Postgres, the `audit-archiver` ingest path, and the proxyd producer. That overlay never touches the node journal configuration — it only consumes what the core layer already emits.
+Journaling is split across two devnet layers. The core devnet — `just devnet up` or `just devnet up-ha` — switches on durable node journals for `base-client` and `base-builder`, which write their JSONL under `.devnet/transaction-events/`. The tx-observability overlay then layers the collection side on top: a Vector shipper, a local Postgres, the `audit-archiver` ingest path, and the proxyd producer. That overlay never touches the node journal configuration — it only consumes what the core layer already emits.
 
 ```bash
 just devnet tx-observability
@@ -209,7 +209,7 @@ One builder verdict is deliberately unjournaled: the capacity discard. When one 
 
 Every other pool rejection reason is still journaled. When the reason is a lasting one (for example `ReplacementUnderpriced`), the builder writes a single row for it and then remembers the verdict for up to 30 s, or less if the cache fills up and evicts it. For an underpriced replacement, the memory lasts only while the recorded incumbent still occupies the sender's nonce slot and the configured price bump still blocks the replacement. While the builder remembers the rejection, it answers resends of that same extension-free transaction from the cached verdict instead of consulting the pool again, and no second row appears (it would carry the same event ID as the first). The `txpool.builder_rpc.txs_rejected` metric still counts every one of those answers.
 
-So a forwarded transaction with neither insert verdict from the leader did not necessarily fail to arrive. A capacity discard leaves no verdict, and neither does an insert the builder refuses before it reaches the pool (bytes that will not decode, extension or validity-signature policy, an oversized batch).
+So a forwarded transaction with neither insert verdict from the leader did not necessarily fail to arrive. A capacity discard leaves no verdict, and neither does an insert the builder refuses before it reaches the pool (bytes that will not decode, a failed extension or validity-signature policy check, a batch that is too large, or a validity `block_number` bound that ran out by the builder's head).
 
 :::caution
 This model arrived in two steps, so the events you see depend on the node version. `v1.4.2` still writes `TXPOOL_BUILDER_FORWARD_SUCCESS`. #5521 retired that event and made `TXPOOL_BUILDER_CONSUMED` stand in for the first send. #5643 then retired `TXPOOL_BUILDER_CONSUMED` as well. Both changes first ship in `v1.5.0-rc.1`. A query that counts `TXPOOL_BUILDER_CONSUMED` to measure forwarding volume returns zero on `v1.5.0` nodes and gives no error. Move it to the builder's insert events before you upgrade. The event type stays defined so that older rows still decode.

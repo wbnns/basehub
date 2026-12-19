@@ -217,7 +217,7 @@ First, the timestamp must fall within an acceptable window — no more than 5 se
 
 Second, the block hash is recomputed from the payload and compared against the hash in the envelope. A mismatch indicates tampering.
 
-Third, version-specific payload constraints are enforced. V3 (Ecotone) and later payloads must include a non-empty parent beacon block root and zero blob gas usage. V4 (Isthmus) payloads must include a withdrawals root. This step catches blocks that are structurally invalid for their version.
+Third, version-specific payload constraints are enforced. From V3 (Ecotone) on, a payload needs a parent beacon block root that is not empty, and its blob gas usage must be zero. A V4 (Isthmus) payload also has to carry a withdrawals root. Here the handler weeds out blocks whose shape does not fit their protocol version. The block must also open with the L1-info deposit transaction, and that deposit must decode into the block's L1 origin and sequence number. The engine cannot import the block without both values, so a block that fails this check is rejected here.
 
 Fourth, the handler consults its seen-hashes tracking. It maintains a `BTreeMap` keyed by block height with a 1,000-entry cache. If more than 5 different blocks already exist for a given height (a sixth unique block is accepted but a seventh is rejected), the new block is rejected. If this exact block hash has been seen before, it is ignored without penalty. Multiple valid blocks at the same height can occur with a single sequencer when it produces a replacement block — for example, after a reorg (chain reorganization) triggered from L1.
 

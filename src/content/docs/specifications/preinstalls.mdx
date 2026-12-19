@@ -1,0 +1,79 @@
+---
+title: Preinstalls
+description: The third-party utility contracts that Base places in its genesis state at fixed addresses — Safe, Multicall3, deterministic deployers, Permit2, and the ERC-4337 EntryPoints — with what each one does and how it differs from a predeploy.
+sources:
+- docs.base.org:specifications/base-protocol/execution/preinstalls
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Preinstalls are ordinary EVM contracts that Base writes into its genesis state at known addresses. Like precompiles, they are there from block 0 and you never have to deploy them yourself. Unlike precompiles, they are plain EVM bytecode rather than native code, and outside teams wrote them, not Base.
+
+They exist for convenience: these are contracts that most chains end up hosting anyway, so Base puts them in place from the start.
+
+<Aside type="caution">
+A preinstall does not carry the security guarantees of a predeploy. Predeploys are protocol contracts that Base maintains. Preinstalls are third-party code that Base only places at a fixed address. Review each one as you would any external dependency.
+</Aside>
+
+## Address table
+
+| Name | Address |
+| --- | --- |
+| Safe | `0x69f4D1788e39c87893C980c06EdF4b7f686e2938` |
+| SafeL2 | `0xfb1bffC9d739B8D520DaF37dF666da4C687191EA` |
+| MultiSend | `0x998739BFdAAdde7C933B942a68053933098f9EDa` |
+| MultiSendCallOnly | `0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B` |
+| SafeSingletonFactory | `0x914d7Fec6aaC8cd542e72Bca78B30650d45643d7` |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` |
+| Create2Deployer | `0x13b0D85CcB8bf860b6b79AF3029fCA081AE9beF2` |
+| CreateX | `0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed` |
+| Arachnid's Deterministic Deployment Proxy | `0x4e59b44847b379578588920cA78FbF26c0B4956C` |
+| Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
+| ERC-4337 v0.6.0 EntryPoint | `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` |
+| ERC-4337 v0.6.0 SenderCreator | `0x7fc98430eaedbb6070b35b39d798725049088348` |
+| ERC-4337 v0.7.0 EntryPoint | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
+| ERC-4337 v0.7.0 SenderCreator | `0xEFC2c1444eBCC4Db75e7613d20C6a62fF67A167C` |
+
+On 2026-12-19 every address above returned contract code from `eth_getCode` on Base Mainnet.
+
+## Safe contracts
+
+These come from [Safe](https://github.com/safe-global/safe-contracts/tree/v1.3.0) `v1.3.0`.
+
+- **Safe** (`0x69f4D1788e39c87893C980c06EdF4b7f686e2938`): a multisig wallet that also accepts confirmations as ERC-191 signed messages. It skips event emission to save gas.
+- **SafeL2** (`0xfb1bffC9d739B8D520DaF37dF666da4C687191EA`): the same multisig, but it does emit events. That is the usual choice on an L2, where indexers rely on the events.
+- **MultiSend** (`0x998739BFdAAdde7C933B942a68053933098f9EDa`): bundles several transactions into one.
+- **MultiSendCallOnly** (`0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B`): bundles several transactions into one, but allows only calls (no delegate calls).
+- **SafeSingletonFactory** (`0x914d7Fec6aaC8cd542e72Bca78B30650d45643d7`, from [`v1.0.17`](https://github.com/safe-global/safe-singleton-factory/blob/v1.0.17/source/deterministic-deployment-proxy.yul)): the factory that Safe contracts deploy through. It is modeled on Arachnid's proxy below. That proxy relies on a pre-signed transaction with no chain ID, which some chains refuse. This factory is deployed with a pre-signed transaction that does include the chain ID instead, and the Safe team controls the signing key.
+
+## Multicall3
+
+`Multicall3` (`0xcA11bde05977b3631167028862bE2a173976CA11`, [`v3.1.0`](https://github.com/mds1/multicall/blob/v3.1.0/src/Multicall3.sol)) has two jobs:
+
+- Combine many contract reads into one JSON-RPC request.
+- Run several state-changing calls in one transaction.
+
+The [balance snapshot recipe](/api-reference/eth/eth_getbalance/#reading-balances-for-many-addresses) on the `eth_getBalance` page uses it to read many balances at one block.
+
+## Deterministic deployers
+
+Three preinstalls help you deploy contracts to predictable addresses.
+
+- **Create2Deployer** (`0x13b0D85CcB8bf860b6b79AF3029fCA081AE9beF2`, [source](https://github.com/mdehoog/create2deployer/blob/69b9a8e112b15f9257ce8c62b70a09914e7be29c/contracts/Create2Deployer.sol)): a small Solidity wrapper around the `CREATE2` opcode. Its ABI lets you deploy bytecode with a salt, and compute the resulting address from a salt and a `bytecodeHash` before you deploy.
+- **CreateX** (`0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed`, [source](https://github.com/pcaversaccio/createx/blob/main/src/CreateX.sol)): a broader factory for `CREATE`, `CREATE2` and `CREATE3`. It adds [salt protection](https://github.com/pcaversaccio/createx#special-features) tied to the sender and the chain ID, plus helper functions. The `keccak256` of its code is `0xbd8a7ea8cfca7b4e5f5041d7d4b17bc317c5ce42cfbc42066a00cf26b43eb53f`. BaseHub hashed the Mainnet code on 2026-12-19 and got the same value.
+- **Arachnid's Deterministic Deployment Proxy** (`0x4e59b44847b379578588920cA78FbF26c0B4956C`, [`v1.0.0`](https://github.com/Arachnid/deterministic-deployment-proxy/blob/v1.0.0/source/deterministic-deployment-proxy.yul)): deploys a contract to the same address on any chain. A plain `CREATE` derives the address from `keccak256(rlp([deployer_address, nonce]))`, so it depends on the deployer's nonce. This proxy uses `CREATE2` instead, so the address depends only on the bytecode hash and the salt. The proxy itself was deployed from a one-time account, which is why the proxy sits at the same address on every chain. The result is a contract at one address everywhere, without having to match gas prices or limits on each chain.
+
+## Permit2
+
+[Permit2](https://github.com/Uniswap/permit2) (`0x000000000022D473030F116dDEE9F6B43aC78BA3`) is Uniswap's token approval and meta-transaction system. It aims to make approvals cheaper to use, safer and the same across apps.
+
+## ERC-4337 contracts
+
+Base preinstalls both the v0.6.0 and the v0.7.0 [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337) contracts from [eth-infinitism/account-abstraction](https://github.com/eth-infinitism/account-abstraction).
+
+- **v0.6.0 EntryPoint** (`0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789`): checks and runs bundles of v0.6.0 UserOperations. A sponsored UserOperation for this EntryPoint carries `paymasterAndData` and none of the split v0.7.0 paymaster fields.
+- **v0.6.0 SenderCreator** (`0x7fc98430eaedbb6070b35b39d798725049088348`): a helper that runs `userOp.initCode` for the v0.6.0 EntryPoint from a neutral address, so the call does not come from the EntryPoint itself.
+- **v0.7.0 EntryPoint** (`0x0000000071727De22E5E9d8BAf0edAc6f37da032`): checks and runs bundles of v0.7.0 UserOperations. A sponsored UserOperation for this EntryPoint carries `paymaster`, `paymasterData`, `paymasterVerificationGasLimit` and `paymasterPostOpGasLimit`, and leaves out `paymasterAndData`.
+- **v0.7.0 SenderCreator** (`0xEFC2c1444eBCC4Db75e7613d20C6a62fF67A167C`): the same neutral-address helper for the v0.7.0 EntryPoint.
+
+For the full sponsorship flow and the rules for picking fields, see [ERC-4337 paymaster sponsorship fields](/network/network-fees/#erc-4337-paymaster-sponsorship-fields).

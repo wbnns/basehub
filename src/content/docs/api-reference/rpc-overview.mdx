@@ -189,3 +189,5 @@ All requests are HTTP `POST` with `Content-Type: application/json`.
 | `"finalized"` | Latest finalized block |
 | `"earliest"` | Genesis block |
 | `"0x<n>"` | Specific block by number |
+| `{ "blockHash": "0x..." }` | An [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898) block hash object. It ties a state read (`eth_call`, `eth_getBalance`, `eth_getCode`, `eth_getStorageAt`, `eth_getTransactionCount`) to one exact block. The optional `requireCanonical` field defaults to `false`; set it to `true` and the node rejects a hash that is not on the canonical chain. |
+| `{ "blockNumber": "0x<n>" }` | An EIP-1898 block number object. It works the same as passing `"0x<n>"`. |

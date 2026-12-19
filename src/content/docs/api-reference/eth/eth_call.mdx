@@ -33,7 +33,7 @@ The transaction call object.
 
 ### `block` (string, required)
 
-Block number in hex, or `"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`. On Base, `"pending"` returns the latest block, so pass `"latest"`.
+Block number in hex, a block tag (`"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`), or an EIP-1898 object: `{ "blockHash" }` with an optional `"requireCanonical"`, or `{ "blockNumber" }`. On Base, `"pending"` returns the latest block, so pass `"latest"`. See [Block parameters](/api-reference/rpc-overview/#block-parameters).
 
 ## Returns
 

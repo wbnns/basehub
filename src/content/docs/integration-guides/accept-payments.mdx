@@ -113,6 +113,12 @@ The escrow never pulls tokens itself. A collector contract does it, and you choo
 | Pre-approval | A standard allowance plus a pre-approval scoped to this payment |
 | Spend permission | A wallet has granted a spend permission for repeat billing |
 
+For the ERC-3009 collector, the payer signs a `ReceiveWithAuthorization` in the token's EIP-712 domain on the chain you use:
+
+- `from` is the real payer, `to` is the collector, `value` is `maxAmount`, `validAfter` is `0`, and `validBefore` is `preApprovalExpiry`.
+- The authorization nonce comes from the escrow. Pass `getHash` a `PaymentInfo` copy that has `payer` set to the zero address.
+- On a different escrow deployment, use the collector that belongs to it. Call `authCaptureEscrow()` on the collector to confirm the pair. Do not try to read the collector address out of `collectorData`. That field holds the signature bytes, not the signed message.
+
 B20 tokens and other ERC-20s can go through Permit2 or the pre-approval collector, but only when their transfer policies admit every party involved: the collector, the operator's token store, the receiver, and the fee receiver.
 
 <Aside type="caution">
@@ -140,11 +146,11 @@ const simulation = await publicClient.simulateContract({
 });
 ```
 
-The receiver gets `amount - feeAmount`, the fee receiver gets the fee, and `refundableAmount` rises by the full gross amount. Look for `PaymentCharged`, match its `paymentInfoHash` to the order, and claim it once before you fulfil. Keep `maxFeeBps` tight, and pin `feeReceiver` in the terms unless your operator genuinely needs to swap out a recipient that has been denylisted.
+The receiver gets `amount - feeAmount`, the fee receiver gets the fee, and `refundableAmount` rises by the full gross amount. Look for `PaymentCharged`, match its `paymentInfoHash` to the order, and claim it once before you fulfill. Keep `maxFeeBps` tight, and pin `feeReceiver` in the terms unless your operator genuinely needs to swap out a recipient that has been denylisted.
 
 ## Authorize and capture
 
-Use this path when fulfilment comes after checkout. It differs from the old signature-only hold in one decisive way: a successful `authorize` pulls the tokens into the operator's escrow token store *right away*. The payer spending the balance afterwards cannot break a later capture.
+Use this path when fulfillment comes after checkout. It differs from the old signature-only hold in one decisive way: a successful `authorize` pulls the tokens into the operator's escrow token store *right away*. The payer spending the balance afterwards cannot break a later capture.
 
 ```typescript
 const simulation = await publicClient.simulateContract({
@@ -185,6 +191,8 @@ const simulation = await publicClient.simulateContract({
 
 The fee argument is an absolute `feeAmount` in raw token units, not basis points. The escrow checks it against `minFeeBps` and `maxFeeBps` from the terms. Each capture moves its gross amount out of `capturableAmount` and into `refundableAmount`. Confirm `PaymentCaptured(paymentInfoHash, amount, feeAmount, feeReceiver)` and the matching transfers before you mark that piece of the order settled.
 
+For the `feeReceiver` argument, pass `paymentInfo.feeReceiver` whenever the terms set one, even on a capture with `feeAmount == 0`. Pass the zero address only when `feeAmount == 0` and `paymentInfo.feeReceiver` is also the zero address, which means the terms fix no receiver.
+
 <Aside type="caution">
 Capture must land strictly before `authorizationExpiry`. At that timestamp the escrow reverts with `AfterAuthorizationExpiry`, and the payer becomes free to reclaim. Enforce the deadline against chain time; your server clock is not the one the contract reads.
 </Aside>
@@ -212,7 +220,7 @@ Re-read `capturableAmount` and `refundableAmount` after each capture, before any
 Once `authorizationExpiry` passes, the operator and the payer can both go after the same remainder. Whoever lands second reverts with `ZeroAuthorization`. Treat either event as the terminal return and process it idempotently.
 </Aside>
 
-## Verify before you fulfil
+## Verify before you fulfill
 
 A wallet prompt that returned cleanly is not a payment, and neither is a transaction hash the client hands you. Decode confirmed `AuthCaptureEscrow` events on the backend, match their `paymentInfoHash` to the order, claim each one exactly once in durable storage, and only then reserve inventory, issue credentials, or return a paid resource.
 
@@ -229,10 +237,10 @@ The check should pass only for the first confirmed event with the right chain, e
 For B20 the memo is emitted directly after its `Transfer`, so the join is `logIndex + 1` — an ordering guarantee, not a search.
 
 <Aside type="caution">
-The claim step needs a uniqueness constraint in the database and has to sit inside the same durable workflow as fulfilment. An in-process `Set` survives neither a restart nor a second worker, and replay is exactly the failure it was supposed to stop.
+The claim step needs a uniqueness constraint in the database and has to sit inside the same durable workflow as fulfillment. An in-process `Set` survives neither a restart nor a second worker, and replay is exactly the failure it was supposed to stop.
 </Aside>
 
-Pick a confirmation depth against the value at stake and how hard fulfilment is to undo. The [transaction finality](/specifications/transactions/) stages describe what each depth actually buys you.
+Pick a confirmation depth against the value at stake and how hard fulfillment is to undo. The [transaction finality](/specifications/transactions/) stages describe what each depth actually buys you.
 
 ## Refunds
 
@@ -323,7 +331,7 @@ app.get("/metered", (_request, response) => {
 Do not emit billable output before the middleware has verified the authorization. And decide up front how failures, timeouts, and partial work map to a charge — that policy is much harder to add once the endpoint is public.
 </Aside>
 
-Treat the facilitator's response and your own fulfilment record as two separate facts. A retried paid request must not deliver a one-time resource twice.
+Treat the facilitator's response and your own fulfillment record as two separate facts. A retried paid request must not deliver a one-time resource twice.
 
 ### Sub-cent prices on testnet: the `clearing` scheme
 

@@ -431,6 +431,7 @@ export default defineConfig({
 						{ label: 'Access Lists (FAL)', slug: 'specifications/access-lists' },
 						{ label: 'P2P', slug: 'specifications/p2p' },
 						{ label: 'Configuration', slug: 'specifications/configuration' },
+						{ label: 'Preinstalls', slug: 'specifications/preinstalls' },
 						{ label: 'Isthmus Execution Engine', slug: 'specifications/isthmus-exec-engine' },
 						{ label: 'Jovian Execution Engine', slug: 'specifications/jovian-exec-engine' },
 						{ label: 'Azul Execution Engine', slug: 'specifications/azul-exec-engine' },

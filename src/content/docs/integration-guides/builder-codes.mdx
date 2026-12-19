@@ -161,6 +161,8 @@ function SendCallsButton() {
 }
 ```
 
+`optional: true` has a cost. A wallet that lacks the `dataSuffix` capability still sends the calls, just without your Builder Code. Ask `wallet_getCapabilities` whether the wallet supports `dataSuffix` before you rely on it. If it does not, append the suffix to the `data` of each call yourself.
+
 Send one test transaction and inspect its input data, as in [Confirming attribution works](#confirming-attribution-works), before you trust the setup.
 
 ### Viem
@@ -302,10 +304,10 @@ The endpoint is idempotent on wallet address: one address always maps to the sam
 
 ### Doing it from a coding agent
 
-Working in Claude Code, Cursor, or Codex? The Base skills package handles the whole path:
+Working in Claude Code, Cursor, or Codex? The [Base skills package](https://github.com/base/skills) handles the whole path:
 
 ```bash
-npx skills add base/base-skills
+npx skills add base/skills
 ```
 
 Then ask for a builder code registration. The skill validates the wallet, calls the API, writes the result to `src/constants/builderCode.ts`, installs `ox`, and threads the ERC-8021 `dataSuffix` into whichever client you use — viem, ethers.js, or a managed service.

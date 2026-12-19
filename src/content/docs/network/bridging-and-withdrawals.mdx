@@ -63,6 +63,8 @@ The [Transaction Finality](/network/transaction-finality/#finality-for-withdrawa
 
 For a standard bridge withdrawal, look at the Ethereum receipt of the finalization transaction. A completed transfer shows `ETHBridgeFinalized` or `ERC20BridgeFinalized`, emitted by the L1 Standard Bridge. The `WithdrawalFinalized` event from `OptimismPortal` is not enough on its own. It only says the portal handled the withdrawal, and its `success` field describes the portal's direct call. The cross-domain messenger can log a failed relay without reverting that call, so `success` can be true while no assets moved.
 
+If that happens, do not try to finalize again: the portal marks a withdrawal as finalized once and refuses it after that. When the L1 cross-domain messenger logged `FailedRelayedMessage`, replay the message through the messenger. To confirm a retried standard bridge withdrawal, look for the bridge's finalization event in that retry's receipt.
+
 ## Bridge pauses
 
 On Base Mainnet, a pause flag lives in `SuperchainConfig`. Both the Guardian and the configured Incident Responder can raise it, but only the Guardian can clear it. `SystemConfig` reports a pause when either the global flag or the `OptimismPortal`-specific flag is set, and both the portal and the L1 Standard Bridge honor that answer.

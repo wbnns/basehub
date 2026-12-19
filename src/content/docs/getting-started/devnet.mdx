@@ -3,14 +3,14 @@ title: Local Devnet
 description: Run Base locally from base/base, either as a throwaway Docker network that crosses every hardfork in its first blocks, or as a snapshot dev chain that continues real Mainnet state.
 ---
 
-The `base/base` repository ships a Docker devnet that brings up the whole Base stack locally: an L1 made of Reth and Lighthouse, a Base sequencer, two RPC nodes, and a batcher. A shadow batcher and shadow validator run alongside it so the Rust batcher gets exercised too. It is the place to try contracts, apps, and node or hardfork changes when you do not want a public network involved.
+The `base/base` repository ships a Docker devnet that brings up the whole Base stack locally: an L1 made of Reth and Lighthouse, a Base sequencer (`base-builder`), a validator (`base-client`), an RPC node (`base-rpc`), and the Rust `base-batcher`, which posts L2 data to L1. It is the place to try contracts, apps, and node or hardfork changes when you do not want a public network involved.
 
 There is also a [snapshot dev chain](#snapshot-dev-chain-base-dev) that picks up from real Base Mainnet or Sepolia state instead of a fresh genesis. The table further down helps you choose.
 
 If you only need to build against new Base features and have no interest in running infrastructure, the hosted Vibenet is the lighter option.
 
 :::caution
-Treat the devnet as disposable. `just devnet up`, `just devnet up-single`, and `just devnet down` all wipe the chain data in `.devnet/`. The stack also binds its ports on every interface, so keep it on an isolated development machine.
+Treat the devnet as disposable. `just devnet up`, `just devnet up-ha`, and `just devnet down` all wipe the chain data in `.devnet/`. The stack also binds its ports on every interface, so keep it on an isolated development machine.
 :::
 
 ## Prerequisites
@@ -38,15 +38,15 @@ The devnet commands live in a `just` module, so each one is written `just devnet
 Run this from the root of the repo:
 
 ```bash
-just devnet up-single
+just devnet up
 ```
 
 It shuts down any devnet that is already running, clears the old data, builds fresh images, and starts a stack with one sequencer. Expect the first run to take several minutes while the Rust services compile.
 
 | Command | Starts |
 | --- | --- |
-| `just devnet up-single` | One sequencer. The quickest choice for most testing. |
-| `just devnet up` | A 3-node high-availability sequencer cluster with conductor. |
+| `just devnet up` | One sequencer and one validator. The default, and the quickest choice for most testing. |
+| `just devnet up-ha` | A 3-node high-availability sequencer cluster with conductor. Opt in only when you test leadership and failover. |
 
 Confirm that blocks are being produced:
 
@@ -84,12 +84,12 @@ These test keys are public knowledge. Do not use them on Mainnet or Sepolia.
 | Service | URL | Chain ID |
 | --- | --- | --- |
 | L2 sequencer (builder) RPC | `http://127.0.0.1:7545` | `84538453` |
-| L2 RPC node | `http://127.0.0.1:8545` | `84538453` |
+| L2 validator RPC (`base-client`) | `http://127.0.0.1:8545` | `84538453` |
 | L2 RPC node (`base-rpc`) | `http://127.0.0.1:8645` | `84538453` |
 | L1 RPC | `http://127.0.0.1:4545` | `1337` |
 | Grafana | `http://localhost:3000/d/devnet-overview` | |
 
-All ports come from `etc/docker/devnet-env`. With `just devnet up`, port `7545` is only one of three sequencers that conductor manages. If leadership moves, a transaction sent there can sit pending. Send through the RPC node on `8545` instead, because it forwards to whichever sequencer currently leads.
+All ports come from `etc/docker/devnet-env`. With `just devnet up-ha`, port `7545` is only one of three sequencers that conductor manages. If leadership moves, a transaction sent there can sit pending. Send through the validator RPC on `8545` instead, because it forwards to whichever sequencer currently leads.
 
 ## Hardfork Activation
 
@@ -99,14 +99,14 @@ Two optional modes add the unscheduled forks:
 
 | Command | Also activates |
 | --- | --- |
-| `just devnet up-single everest` | Everest ([Base Transactions](/specifications/base-transactions/), type `0x79`) at block 100 |
-| `just devnet up-single zenith` | Everest and Zenith at block 100 |
+| `just devnet up everest` | Everest ([Base Transactions](/specifications/base-transactions/), type `0x79`) at block 100 |
+| `just devnet up zenith` | Everest and Zenith at block 100 |
 
 :::note
-Base Transactions (EIP-8430, type `0x79`; the node code still calls them EIP-8130) no longer stall the devnet. Both batchers now accept the type: the canonical Go `op-batcher`, built from the `base/optimism` tag `op-batcher/v1.16.5-basetx.2`, and the shadow `base-batcher`. Blocks that carry one are derived by the canonical chain and the shadow validator alike. The patched `op-batcher` refuses span batch mode and only posts singular batches. See the [devnet README](https://github.com/base/base/blob/main/etc/docker/README.md) for the build details.
+Base Transactions (EIP-8430, type `0x79`; the node code still calls them EIP-8130) no longer stall the devnet. The devnet now runs a single batcher, the Rust `base-batcher`, and it posts Brotli-compressed singular batches in blobs. The validator (`base-client`) derives blocks that carry the type from that inbox. To check that the sequencer and validator agree, compare their heads with `etc/scripts/devnet/compare-heads.sh`. See the [devnet README](https://github.com/base/base/blob/main/etc/docker/README.md) for the build details.
 :::
 
-Each activation reads from an `L2_BASE_<HARDFORK>_BLOCK` variable, such as `L2_BASE_DENIM_BLOCK`. Set it before `up` or `up-single` to move that fork. An empty value leaves the fork unscheduled.
+Each activation reads from an `L2_BASE_<HARDFORK>_BLOCK` variable, such as `L2_BASE_DENIM_BLOCK`. Set it before `up` or `up-ha` to move that fork. An empty value leaves the fork unscheduled.
 
 ## Common Commands
 
@@ -242,7 +242,7 @@ Because impersonation can act as any account, keep the dev RPC endpoints private
 
 **Port conflicts.** Stop whatever else holds the port, or change the value in `etc/docker/devnet-env`.
 
-**Stale state.** If behavior looks wrong after a code change, run `just devnet up-single` again. It always clears data before it starts.
+**Stale state.** If behavior looks wrong after a code change, run `just devnet up` again. It always clears data before it starts.
 
 **Slow first start.** The first run pulls images and compiles the Rust services. Running `just devnet pull-images` beforehand saves part of that wait.
 

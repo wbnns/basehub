@@ -137,6 +137,20 @@ l1Fee = (estimatedSizeScaled * l1FeeScaled) // 1_000_000_000_000
 
 Step 2 goes negative when `fastlzSize < 51`. In `uint256` math that underflows, so either use signed big integers (`int256`, `BigInt`) or clamp any `fastlzSize <= 170` to `100_000_000` before you subtract. Your `fastlzSize` must equal what `op-geth`'s [`FlzCompressLen`](https://github.com/ethereum-optimism/op-geth/blob/optimism/core/types/rollup_cost.go) returns. The [Fjord FastLZ spec](https://docs.base.org/upgrades/fjord/exec-engine#fastlz-implementation) has the reference algorithm and test vectors.
 
+Two mistakes in a home-grown `FlzCompressLen` change the length, and so the fee:
+
+- **Hash overflow.** All integer math in the algorithm is 32-bit unsigned. In `hash(v)`, the product `2654435769 * v` has to wrap at `2^32` before you shift it right by `19`. A plain JavaScript or TypeScript `Number` product of a large 24-bit value goes past `Number.MAX_SAFE_INTEGER` and rounds before `>>>` truncates it. Use `(Math.imul(2654435769, v) >>> 19) & 0x1fff`. For `v = 0x3b4377` that gives `968`, the same as `op-geth`. The naive product gives `969`.
+- **The match loop.** Keep the reference `e = 0` loop in `cmp`. Do not swap `e = 0` for `break` and drop `l = l - 1`. In `op-geth`, `cmp` returns `extraMatchedBytes + 1` only when it finds a mismatch. When it runs out of bound (`e - q`) with no mismatch, it returns `e - q` with no extra step. `match(l)` then encodes `(e - q) - 1`, and `setNextHash(setNextHash(ip + l))` moves `ip` forward by `(e - q) + 2`, not `(e - q) + 3`.
+
+Check your port against these two inputs:
+
+| Input | Correct `FlzCompressLen` | Common wrong result |
+| --- | --- | --- |
+| `01020304050607080102030405060708090a0b0c01020304050607080d0e0f101112131415161718` (40 bytes) | `31` | `33`, from an off-by-one `ip` step |
+| 40 zero bytes | `12` | `11`, from the `break` rewrite |
+
+BaseHub checked both vectors and the `968`/`969` hash case with its own port of the reference algorithm on 2026-12-19.
+
 A worked example, with `l1BaseFee = 10_000_000_000` (10 gwei), `l1BaseFeeScalar = 1_368`, `l1BlobBaseFee = 1` and `l1BlobBaseFeeScalar = 810_949`:
 
 ```text
@@ -224,5 +238,32 @@ At the protocol level every fee is charged in ETH, out of the sender's ETH balan
 - **Gas paid in an ERC-20.** A paymaster can take a token from the user and pay the ETH itself. CDP Paymaster only takes the tokens in its [ERC-20 gas payments guide](https://docs.cdp.coinbase.com/paymaster/guides/erc20-gas-payments), and `pm_getAcceptedPaymentTokens` lists what a given paymaster accepts. For any other token, use an [ERC-7677](https://www.erc7677.xyz/) paymaster that supports it.
 - **Relayed payments.** In x402, the facilitator sends the settlement transaction and pays its gas, while the payer just signs an authorization. That settlement is a plain transaction from the facilitator, not a userOperation through your paymaster, so it does not use up your sponsorship budget.
 - **Base Transactions (planned).** A [Base Transaction](/specifications/base-transactions/#token-gas-payments) can name a sponsor as `payer` and pay it back in a token inside the same transaction, with no paymaster contract at all. These arrive with [Everest](/specifications/everest-overview/), which has no activation date yet.
+
+### ERC-4337 paymaster sponsorship fields
+
+To sponsor an [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337) UserOperation through an [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) paymaster JSON-RPC endpoint, pass the hex chain ID of the network you target. Base Mainnet (`8453`) is `0x2105`, and Base Sepolia (`84532`) is `0x14a34`.
+
+A typical ERC-7677 flow runs in this order:
+
+1. Get stub paymaster data with `pm_getPaymasterStubData([userOp, entryPoint, chainIdHex, context])`.
+2. Estimate gas with `eth_estimateUserOperationGas([userOp, entryPoint])`.
+3. Get the final paymaster data with `pm_getPaymasterData([userOp, entryPoint, chainIdHex, context])`. Skip this step if the stub came back with `isFinal: true`.
+4. Sign the UserOperation with the smart account only after every gas and paymaster field is final.
+5. Submit it with `eth_sendUserOperation([userOp, entryPoint])`.
+
+Older endpoints also take `pm_sponsorUserOperation([userOp, entryPoint, context])`.
+
+Which paymaster fields go on the `userOp` depends only on the [EntryPoint preinstall](/specifications/preinstalls/) you target:
+
+| EntryPoint | Address | Set on `userOp` | Leave off `userOp` |
+| --- | --- | --- | --- |
+| v0.6.0 | `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` | `paymasterAndData` (the 20-byte paymaster address followed by the paymaster data) | `paymaster`, `paymasterData`, `paymasterVerificationGasLimit`, `paymasterPostOpGasLimit` |
+| v0.7.0 | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` | `paymaster`, `paymasterData`, `paymasterVerificationGasLimit` and `paymasterPostOpGasLimit` | `paymasterAndData` |
+
+For v0.7.0, the ERC-7677 stub must return `paymasterPostOpGasLimit` and can also return `paymasterVerificationGasLimit`. Keep the stub's `paymasterPostOpGasLimit` all the way to submission. If the stub leaves out `paymasterVerificationGasLimit`, fill it in from gas estimation.
+
+:::caution
+Pick the fields from the `entryPoint` address you send as `params[1]` to `eth_sendUserOperation`. Do not go by which keys the paymaster response happens to contain, or by the order of `eth_supportedEntryPoints`. Some paymaster endpoints put both v0.6.0 and v0.7.0 keys in one response.
+:::
 
 When CDP Paymaster turns a request down, see [Troubleshooting Transactions](/network/troubleshooting-transactions/) and CDP's [error reference](https://docs.cdp.coinbase.com/paymaster/reference-troubleshooting/errors).

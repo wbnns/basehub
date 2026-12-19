@@ -75,13 +75,13 @@ call = [to, value, data]   // an inline list inside calls, not a separately enco
 | `sender_auth` | The sender's authorization. See [Authentication](#authentication). |
 | `payer_auth` | The payer's authorization. Empty when the sender pays. |
 
-The two time fields take seconds or milliseconds. A value below `100_000_000_000` counts as seconds, and the node multiplies it by 1,000. A larger value counts as milliseconds. Every window check compares the result with `block.timestamp * 1000`.
+The two time fields take seconds or milliseconds. A value below `100_000_000_000` counts as seconds, and the node multiplies it by 1,000. A larger value counts as milliseconds. Every window check compares the result with the block's [full millisecond timestamp](/specifications/denim-200ms-blocks/#full-block-timestamp): `now_ms = block.timestamp * 1000` plus the millisecond part from BaseTime. A non-zero `valid_after` is inclusive in every mode (`now_ms >= valid_after`). A non-zero `valid_before` is inclusive in standard and parallel mode (`now_ms <= valid_before`), but strict in nonce-free mode (`now_ms < valid_before`).
 
 ### RLP encoding rules
 
 Most encoding bugs with this type come from a few details. Upstream now spells them out:
 
-- **Integers** (`chain_id`, `nonce_key`, `nonce_sequence`, `valid_after`, `valid_before`, both fee fields, `gas_limit`, and each call's `value`) use minimal big-endian bytes with no leading zeros. Zero is the empty string `0x`, which RLP writes as `0x80`. It is never `0x00`.
+- **Integers** (`chain_id`, `nonce_key`, `nonce_sequence`, `valid_after`, `valid_before`, both fee fields, `gas_limit`, and each call's `value`) use minimal big-endian bytes with no leading zeros. Zero is the empty string `0x`, which RLP writes as `0x80`. It is never `0x00`. Watch for this in `viem`: `toHex(0n)` gives `"0x0"`, and `toRlp` turns that into `0x00`. Pass `"0x"` for a zero value instead.
 - **`calls` and `account_changes` are nested lists inside the outer list.** `calls` has three levels, `[[[to, value, data], ...], ...]`, and `account_changes` has two, `[[0x01, target]]`. Each call and each delegation entry is an inline RLP list. Do not RLP-encode it into a byte string first, and do not give the delegation entry an EIP-2718 style `type || rlp(...)` prefix: the `0x01` is just the first element of the list.
 - **`sender` and `payer` can be empty.** An empty `sender` (`0x`, RLP `0x80`) means "recover me from `sender_auth`". For `payer`, empty means self-pay, the single byte `0x00` means open mode, and a non-zero 20-byte address names a payer. A 20-byte zero address is not a way to say "open"; it is rejected.
 - **Byte strings** (`metadata`, `sender_auth`, `payer_auth`, and each call's `data`) are raw bytes, and `0x` when empty.
@@ -166,7 +166,7 @@ replay_id = keccak256(0x7902 || rlp([chain_id, resolved_sender, valid_after, val
   account_changes, calls, metadata, payer]))
 ```
 
-The chain keeps each `replay_id` in a ring buffer of fixed size and refuses any `replay_id` that is still in it. An entry expires after its `valid_before`, so this state does not grow forever. The chain also limits how far ahead `valid_before` can be.
+The chain keeps each `replay_id` in a ring buffer of fixed size and refuses any `replay_id` that is still in it. An entry expires after its `valid_before`, so this state does not grow forever. The chain also limits how far ahead `valid_before` can be. A nonce-free transaction is valid only while `now_ms < valid_before <= now_ms + NONCE_FREE_EXPIRY_WINDOW`, with `valid_before` normalized to milliseconds.
 
 The node source sets that limit. The onchain window is 30,000 ms. The txpool uses a smaller limit, `NONCE_FREE_MAX_EXPIRY_WINDOW` of `20_000` ms, so it never accepts a transaction that the block check would later refuse. A nonce-free transaction must therefore expire within about 20 seconds of when you send it.
 
