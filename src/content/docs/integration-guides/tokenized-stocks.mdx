@@ -56,6 +56,30 @@ For the arithmetic, the contract exposes helpers rather than making you replicat
 
 The Beryl names still work. `multiplier()` and `scaledBalanceOf(account)` stay canonical, with `uiMultiplier()` and `balanceOfUI(account)` as aliases returning identical values. `toScaledBalance` and `toRawBalance` remain callable but are deprecated in favour of `toUIAmount` and `fromUIAmount`.
 
+#### What happens during a corporate action
+
+Take a holder with `10` raw tokens and a starting multiplier of `1.0` (`1e18`). The raw `balanceOf` never moves. Only the share view changes:
+
+| Action | Share price | Multiplier | `balanceOfUI` | Token price | Position value |
+|---|---|---|---|---|---|
+| 2-for-1 split | `$200` → `$100` | `1.0` → `2.0` (`2e18`) | `10` → `20` | `$200` (continuous) | `$2,000` (unchanged) |
+| 2% net cash dividend | `$200` → `$196` (ex-div) | `1.0` → `1.02` (`1.02e18`) | `10` → `10.2` | `~$199.92` (continuous) | `~$1,999.20` |
+| 1-for-2 reverse split | `$50` → `$100` | `1.0` → `0.5` (`5e17`) | `10` → `5` | `$50` (continuous) | `$500` (unchanged) |
+
+The sequence runs like this:
+
+1. The issuer calls `announce` with `updateUIMultiplier(newMultiplier, effectiveAt)` inside it. The token emits `Announcement(id, description, uri)` and `UIMultiplierUpdated(oldMultiplier, newMultiplier, effectiveAtTimestamp)`.
+2. Minting and redemption pause offchain, and the Onchain Registry sets `paused = true`, so the Chainlink NAV feed holds its last good value. ERC-20 transfers onchain keep working.
+3. When `block.timestamp >= effectiveAt`, `uiMultiplier()` and `balanceOfUI()` start to return the new values. Nothing is written and no second event fires, so an indexer must not wait for a log at that moment.
+4. After the share price and the onchain multiplier both show the new values, the registry clears the pause flag and the feed publishes again.
+5. The [corporate actions endpoints](/api-reference/tokenized-stocks-api/#list-corporate-actions) show the action as announced, then applied.
+
+Rules for integrators:
+
+- To find a pending update, check `effectiveAt() > block.timestamp` and read `newUIMultiplier()` for the scheduled value. Do not test `effectiveAt() == 0`: after maturation, `effectiveAt()` keeps the old timestamp.
+- Index `UIMultiplierUpdated` only. The deprecated `MultiplierUpdated` event would count instant overrides twice. Drop any scheduled update that a later `UIMultiplierUpdateCancelled` revoked.
+- Keep accounting in raw `balanceOf` units (deposits, withdrawals, pool reserves, collateral). `raw * multiplier / 1e18` rounds down, so a trip through `toUIAmount` and back through `fromUIAmount` can lose 1 unit in the last place. Use `balanceOfUI` only to show share counts.
+
 ### Policies
 
 Where an asset carries regulatory obligations, the issuer can attach [policies](/specifications/b20/#policy-registry) — allowlists and blocklists that decide, per transfer, whether it proceeds or reverts. To check an account ahead of time, call `isAuthorized(policyID, account)`. It always returns an answer, even for an ID that was never created, so confirm `policyExists(policyId)` before you trust the result.

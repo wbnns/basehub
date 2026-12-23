@@ -194,6 +194,24 @@ Circle issues its euro stablecoin, EURC, natively on Base as well:
 
 Double-check these against the issuer's [EURC contract addresses](https://developers.circle.com/stablecoins/eurc-contract-addresses) page before you integrate. A stablecoin built on the [B20 Stablecoin variant](https://docs.base.org/get-started/issue-stablecoins) reports a `currency()` code that the issuer chose itself. B20 validates the shape of that code only. It says nothing about who the issuer is or what backs the token.
 
+## Coinbase wrapped assets on Base
+
+Coinbase issues or bridges these wrapped ERC-20 tokens on Base Mainnet. We read the symbol and decimals of each address on Base Mainnet on December 23, 2026, and they match this table.
+
+| Token | Network | Address | Decimals | Issuer / Origin |
+|---|---|---|---|---|
+| cbETH | Base Mainnet | `0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22` | 18 | Bridged from Ethereum (Superchain standard bridge) |
+| cbBTC | Base Mainnet | `0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf` | 8 | Coinbase (native) |
+| cbDOGE | Base Mainnet | `0xcbD06E5A2B0C65597161de254AA074E489dEb510` | 8 | Coinbase (native) |
+| cbXRP | Base Mainnet | `0xcb585250f852C6c6bf90434AB21A00f02833a4af` | 6 | Coinbase (native) |
+| cbLTC | Base Mainnet | `0xcb17C9Db87B595717C857a08468793f5bAb6445F` | 8 | Coinbase (native) |
+| cbADA | Base Mainnet | `0xcbADA732173e39521CDBE8bf59a6Dc85A9fc7b8c` | 6 | Coinbase (native) |
+| cbMEGA | Base Mainnet | `0xcb111E6A2a3bde90856D299d61341ac302167D23` | 18 | Coinbase (native) |
+| cbHYPE | Base Mainnet | `0xB200000000000000000000451d033a5000cb479e` | 18 | Coinbase (native, B20) |
+| cbZEC | Base Mainnet | `0xB2000000000000000000008501b13360000cb2EC` | 8 | Coinbase (native, B20) |
+
+On Ethereum mainnet, `cbETH` lives at `0xbe9895146f7af43049ca1c1ae358b0541ea49704`, as listed in the [Superchain token list](https://github.com/ethereum-optimism/ethereum-optimism.github.io/blob/master/data/cbETH/data.json). Before you integrate, check the current addresses and the minting and redemption terms on Coinbase's [Coinbase Wrapped Assets](https://www.coinbase.com/campaigns/wrapped-assets) page, plus the [cbETH](https://www.coinbase.com/cbeth) and [cbBTC](https://www.coinbase.com/cbbtc) pages.
+
 ## Disclaimer
 
 Coinbase Technologies, Inc. links to these independent providers for convenience and accepts no responsibility for their operations. Any interaction with a listed provider is solely between you and that provider.

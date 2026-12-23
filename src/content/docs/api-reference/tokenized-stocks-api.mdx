@@ -47,6 +47,8 @@ https://api.coinbase.com/v1/tokenized-stocks
 | `GET` | `/corporate-actions/{id}` | One announced or applied corporate action. |
 | `GET` | `/nav-feeds` | The Chainlink NAV feed address for each token that has one. |
 
+Each path in this table goes after the `/v1/tokenized-stocks` prefix. A request to `/total-supply/{contract_address}` without the prefix fails, so always send the full path, such as `GET /v1/tokenized-stocks/total-supply/{contract_address}`.
+
 The full schema lives upstream in `openapi/tokenized-equities.json`.
 
 ## List tokenized stocks
@@ -157,7 +159,7 @@ The example below uses the AAPLc contract. For any other token, take its address
 curl https://api.coinbase.com/v1/tokenized-stocks/total-supply/0xb200000000000000000000C2e324d24d7eEcd1fb
 ```
 
-The body is a bare JSON number, such as `7459.11648989` for AAPLc on 2026-10-17. There is no wrapping object and no `total_supply` key, so a parser that looks for one gets nothing. The value is already divided by the token's decimals; do not divide it again.
+The body is a bare JSON number, such as `7459.11648989` for AAPLc on 2026-10-17. There is no wrapping object and no `total_supply` key, so a parser that looks for one gets nothing. The value is already divided by the token's decimals; do not divide it again. The number counts tokens, not shares. To get the underlying shares, multiply it by the token's current `multiplier` (see [Multipliers](/integration-guides/tokenized-stocks/#multipliers)).
 
 A badly formed address gets HTTP `400` with service code `3`. A well-formed address that is not a supported tokenized stock gets HTTP `404` with service code `5`.
 

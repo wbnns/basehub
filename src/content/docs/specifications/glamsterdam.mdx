@@ -15,12 +15,13 @@ Glamsterdam is Ethereum's next L1 upgrade (meta-EIP [7773](https://eips.ethereum
 
 ## Open items
 
-Upstream lists four decisions that are still pending:
+Upstream lists five decisions that are still pending:
 
 - **Base Transactions (EIP-8430):** pricing for the new transaction type is not yet defined. See [Base Transactions](/specifications/base-transactions/).
 - **State creation (EIP-8037):** Base has not picked its per-byte gas price for newly created state.
 - **State access (EIP-8038):** the account and storage access and write prices for Base are undecided.
 - **BAL bandwidth:** a comparison of payload sizes with and without block-level access lists, both raw and compressed, has not been done yet.
+- **BAL parallel execution admission:** in Reth's parallel BAL path, the only gate a transaction passes is `BlockExecutor::validate_transaction_gas_limit`, and that check looks at the gas limit and nothing else. Base's executor does more at that point: it reserves payer-authentication gas for Base Transactions, exempts pre-Regolith deposits and meters the Jovian DA footprint against canonical counters. Before BALs go live, those checks have to move into an admission hook that can see the whole transaction.
 
 ## EIPs Base would modify
 

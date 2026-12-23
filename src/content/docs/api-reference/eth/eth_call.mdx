@@ -33,7 +33,15 @@ The transaction call object.
 
 ### `block` (string, required)
 
-Block number in hex, a block tag (`"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`), or an EIP-1898 object: `{ "blockHash" }` with an optional `"requireCanonical"`, or `{ "blockNumber" }`. On Base, `"pending"` returns the latest block, so pass `"latest"`. See [Block parameters](/api-reference/rpc-overview/#block-parameters).
+Block number in hex, a block tag (`"latest"`, `"pending"`, `"safe"`, `"finalized"`, `"earliest"`), or an EIP-1898 object: `{ "blockHash" }` with an optional `"requireCanonical"`, or `{ "blockNumber" }`. Sending `blockNumber` and `blockHash` together is an error (`-32602`). On Base, `"pending"` returns the latest block, so pass `"latest"`. See [Block parameters](/api-reference/rpc-overview/#block-parameters).
+
+EIP-1898 object fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `blockHash` | string | 32-byte hash that ties the call to one exact block. |
+| `requireCanonical` | boolean | Only used with `blockHash`. When `true`, the node answers `-32001` if it does not know the hash or the block is not canonical. Defaults to `false`. |
+| `blockNumber` | string | Block number in hex, such as `"0x452268a"`. |
 
 ## Returns
 
@@ -46,6 +54,7 @@ Block number in hex, a block tag (`"latest"`, `"pending"`, `"safe"`, `"finalized
 | Code | Message | Description |
 | --- | --- | --- |
 | `-32000` | execution reverted | The call reverted. The `data` field in the error object contains the ABI-encoded revert reason when available. |
+| `-32001` | block not found | The node does not know the `blockHash`, or the block is not canonical and `requireCanonical` is `true` (`block not found: canonical hash ...`). |
 
 ## Example
 
@@ -78,3 +87,35 @@ curl https://mainnet.base.org \
   "result": "0x0000000000000000000000000000000000000000000000000000000005f5e100"
 }
 ```
+
+### Request pinned to a block hash (EIP-1898)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "eth_call",
+  "params": [
+    {
+      "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "data": "0x313ce567"
+    },
+    {
+      "blockHash": "0x4693b2d1fcb7d24ef5babbcf3f3ac65ff6155c9816993ea4cc538b8434eedb03",
+      "requireCanonical": true
+    }
+  ],
+  "id": 1
+}
+```
+
+### Response
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0x0000000000000000000000000000000000000000000000000000000000000006"
+}
+```
+
+Several `eth_call` reads can all see the same canonical state. Get one block with [`eth_getBlockByNumber`](/api-reference/eth/eth_getblockbynumber/), then send its `hash` as `blockHash` with `"requireCanonical": true` in every call.

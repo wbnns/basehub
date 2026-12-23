@@ -415,8 +415,9 @@ If you build calldata or read receipts by hand over JSON-RPC, you can use these 
 | `AuthCaptureEscrow.reclaim` | `reclaim((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256))` | `0xe1a2a66d` |
 | `AuthCaptureEscrow.refund` | `refund((address,address,address,address,uint120,uint48,uint48,uint48,uint16,uint16,address,uint256),uint256,address,bytes)` | `0xd458db5a` |
 | ERC-20 `approve` (on `paymentInfo.token`) | `approve(address,uint256)` | `0x095ea7b3` |
+| `ERC3009PaymentCollector.authCaptureEscrow` | `authCaptureEscrow()` | `0x40865734` |
 
-`getHash`, `void` and `reclaim` take one tuple argument, which is why their signatures open with two parentheses. `paymentState(bytes32)` gives back three 32-byte words in this order: `bool hasCollectedPayment`, `uint120 capturableAmount` and `uint120 refundableAmount`. To get the expected `paymentInfoHash`, call `getHash` with `eth_call` on the original struct (the one with the real payer) and do not try to reproduce the contract's hash offchain.
+Copy these selectors as they are. Do not compute them with Node's `crypto.createHash("sha3-256")`: that is NIST SHA-3 with `0x06` padding, and Ethereum uses Keccak-256 with `0x01` padding, so the results differ. `getHash`, `void` and `reclaim` take one tuple argument, which is why their signatures open with two parentheses. `paymentState(bytes32)` gives back three 32-byte words in this order: `bool hasCollectedPayment`, `uint120 capturableAmount` and `uint120 refundableAmount`. To get the expected `paymentInfoHash`, call `getHash` with `eth_call` on the original struct (the one with the real payer) and do not try to reproduce the contract's hash offchain.
 
 Word layouts for the three calls that move funds:
 

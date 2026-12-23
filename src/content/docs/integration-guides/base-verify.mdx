@@ -63,6 +63,23 @@ resources: [
 
 Trait requirements use the form `urn:verify:provider:{provider}:{trait_name}:{operation}:{value}`.
 
+The backend flow can check these traits. Values in the URN are always strings, such as `"true"` or `"1000"`.
+
+| Provider | Trait | Type | Operations | What it checks |
+|---|---|---|---|---|
+| `coinbase` | `coinbase_one_active` | Boolean | `eq` | The user has an active Coinbase One subscription. |
+| `coinbase` | `coinbase_one_billed` | Boolean | `eq` | Coinbase has billed the user for Coinbase One. |
+| `x` | `verified` | Boolean | `eq` | The account has any kind of verification. |
+| `x` | `verified_type` | String | `eq` | The kind of verification: `"blue"`, `"government"`, `"business"` or `"none"`. |
+| `x` | `followers` | Integer | `eq`, `gt`, `gte`, `lt`, `lte` | Follower count. |
+| `instagram` | `username` | String | `eq` | Instagram username. |
+| `instagram` | `followers_count` | Integer | `eq`, `gt`, `gte`, `lt`, `lte` | Follower count. |
+| `instagram` | `instagram_id` | String | `eq` | The unique Instagram user ID. |
+| `tiktok` | `open_id` | String | `eq` | TikTok Open ID. It is different for each app. |
+| `tiktok` | `union_id` | String | `eq` | TikTok Union ID. It is the same across apps. |
+| `tiktok` | `display_name` | String | `eq` | TikTok display name. |
+| `tiktok` | `follower_count`, `following_count`, `likes_count`, `video_count` | Integer | `eq`, `gt`, `gte`, `lt`, `lte` | Followers, accounts followed, total likes and videos posted. |
+
 ### The token is the dedupe key
 
 A `200` returns `{ "token", "action", "wallet" }`. The token is what makes Sybil resistance work. Store it, and refuse any second claim that arrives with a token you have already seen.
@@ -112,7 +129,7 @@ The steps are:
 2. The user signs a SIWE message whose `statement` is exactly `Claim eligibility for a Base Verify onchain benefit.`, whose `chainId` is `84532`, and whose `Resources` include `eip155:<chainId>:<yourContractAddress>`.
 3. Your app posts `{ "message", "signature" }` to `POST /v1/onchain_verifications`. Smart-wallet signatures (ERC-1271 and ERC-6492) work.
 4. Base Verify reads your contract's policy through `eth_call`, checks the user's stored credential against it, and signs only if it passes. The conditions come from your contract, not from the user, so a user cannot drop one.
-5. The user submits `identityHash`, `expiration`, and `signature` to your contract.
+5. The user submits `identityHash`, `expiration`, and `signature` to your contract. Pass the API response as it is to `enroll(bytes32 identityHash, uint40 expiration, bytes signature)`, or to your own deposit, borrow or claim function.
 6. Your contract calls `registry.verifyVerification(...)`, then rejects any `identityHash` it has already stored.
 
 ### The contracts
@@ -153,6 +170,19 @@ Your policy must be immutable. `cutoffBlock()` is the exception: it is outside `
 
 `identityHash` is one-way and scoped to your contract. The same person gets the same hash from every wallet, which is what blocks duplicates. A different contract gets an unrelated hash, so no one can link the same person across apps.
 
+### The `enroll` call
+
+`enroll` takes three arguments. The contract adds `msg.sender` itself when it calls `SignerRegistry.verifyVerification`. The `expiration` argument is a `uint40`, not a `uint256`, and the wrong type changes the selector:
+
+| ABI signature | Selector |
+|---|---|
+| `enroll(bytes32,uint40,bytes)` | `0x94b30c07` (correct) |
+| `enroll(bytes32,uint256,bytes)` | `0x2588a992` (does not match the consumer contract) |
+
+We computed both selectors with keccak256, and they match the Base docs.
+
+Base runs two example consumer contracts on Base Sepolia. [`0x691fedA6dfCd10082b195b2453EBC7c87ff31678`](https://sepolia.basescan.org/address/0x691fedA6dfCd10082b195b2453EBC7c87ff31678) gates on a verified X account, and [`0x3ccD255C67a129e780F945Fa1773441Ec100059f`](https://sepolia.basescan.org/address/0x3ccD255C67a129e780F945Fa1773441Ec100059f) gates on an active Coinbase One membership.
+
 ### Policy options
 
 All conditions on a policy must pass (AND).
@@ -186,7 +216,7 @@ Do not send the transaction unless the API returned `200`.
 
 Neither flow hands your app a username, handle, trait value, or OAuth token. The onchain flow still leaves a public trail, and it is permanent once mined.
 
-- **Onchain:** the claiming wallet, the `identityHash`, and the expiring signature, plus anything your contract stores or emits. Your `provider` and `conditions` are public view functions.
+- **Onchain:** the claiming wallet, the `identityHash`, and the expiring signature, plus anything your contract stores or emits. The two example consumers keep a `mapping(bytes32 identityHash => bool)` and emit `Claimed(address indexed user, bytes32 indexed identityHash)`, so anyone can read the link between a wallet and its hash straight from the logs. Your `provider` and `conditions` are public view functions.
 - **Never onchain:** the account itself, trait values, OAuth tokens, and `policyHash`, which the registry computes in memory.
 
 Because the policy is public, a claim reveals that the wallet met it. Every wallet in a Coinbase One-gated contract's claim log is known to have held an active membership at claim time. Anyone can see that, but not which Coinbase account it was. A narrow policy such as `followers gte 10000` reveals more than `verified eq true`.

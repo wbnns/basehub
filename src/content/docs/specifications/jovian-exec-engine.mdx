@@ -125,7 +125,7 @@ operatorFee = (gas * operatorFeeScalar * 100) + operatorFeeConstant
 
 In effect, the per-gas scalar applied becomes `100 * operatorFeeScalar`. Every other data type and the operator-fee semantics from the [Isthmus spec](/specifications/isthmus-exec-engine/#operator-fee) carry over unchanged.
 
-Deposit transactions (EIP-2718 type `0x7e`) are always exempt: they pay `operatorFee = 0` no matter what `operatorFeeScalar` and `operatorFeeConstant` are set to.
+Two kinds of input are always exempt: deposit transactions (the first decoded byte of the serialized transaction is `0x7e`, so `txBytes[0] == 0x7e`) and empty serialized inputs (`len(txBytes) == 0`). They pay `operatorFee = 0` and also `l1Fee = 0` for the [L1 data fee](/network/network-fees/#l1-data-fee-formula), no matter what `operatorFeeScalar` and `operatorFeeConstant` are set to. A sequenced transaction that only has empty calldata does not get this exemption.
 
 ### Maximum value
 

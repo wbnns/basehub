@@ -244,6 +244,15 @@ In viem, hand the struct over as one tuple parameter: `encodeAbiParameters(parse
 
 If you build the calldata yourself, that tuple encoding is only the payload of the outer `bytes params`. After the selector come four head words: `variant`, `salt`, the offset of the `params` tail, and the offset of the `initCalls` tail, with offsets counted in bytes from the end of the selector. The `params` tail is a length word (the payload size in bytes) followed by the whole payload, leading tuple offset included, right-padded to a 32-byte boundary. Strip only the `0x` from a hex payload before concatenating. The `initCalls` tail comes after the padded `params` tail; an empty `bytes[]` is a single zero length word.
 
+Two size checks catch most mistakes. Both assume that every string has 1 to 32 UTF-8 bytes, so each one takes a length word and one data word:
+
+| Struct | `params` payload | `initCalls` offset |
+|---|---|---|
+| `B20AssetCreateParams` (two strings) | 10 words (`0x140`, 320 bytes) | `0x1e0` |
+| `B20StablecoinCreateParams` (three strings) | 12 words (`0x180`, 384 bytes) | `0x220` (`0x80 + 0x20 + 0x180`) |
+
+An Asset payload of 9 words (`0x120`) means the leading `0x20` tuple offset is missing, and the calldata is invalid. An empty string is only its zero length word, with no data word, so each empty string makes the payload and the `initCalls` offset `0x20` smaller. We checked these sizes against the ABI layout above.
+
 ## IPolicyRegistry
 
 The singleton registry holding every policy, keyed by `uint64 policyId`.

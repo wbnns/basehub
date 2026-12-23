@@ -126,6 +126,8 @@ The operator fee is wired directly into the EVM, alongside the standard gas fee 
 operatorFee = (gas * operatorFeeScalar / 10^6) + operatorFeeConstant
 ```
 
+The division is exact integer floor division: `(gas * operatorFeeScalar) // 1_000_000 + operatorFeeConstant`, computed in `uint256` or `BigInt`. Do not use floating-point math for it.
+
 Where:
 
 - `gas` is the amount of gas that the transaction used. When calculating the amount of gas that is bought at the beginning of the transaction, this should be the `gas_limit`. When determining how much gas should be refunded, based off of how much of the `gas_limit` the transaction used, this should be the `gas_used`.
@@ -143,6 +145,8 @@ So implementations that compute it with `uint256` types do not need to check for
 #### Deposit Operator Fees
 
 Deposit transactions are never charged an operator fee: whatever the operator fee parameters are, it is **zero** for them. They also receive no operator-fee gas refund, since they never bought that gas in the first place.
+
+A transaction counts as a deposit when the first decoded byte of its serialized form is `0x7e` (`txBytes[0] == 0x7e`). That means the raw byte, not the first character of a `0x`-prefixed hex string. An empty serialized input (`len(txBytes) == 0`) gets the same treatment. Both cases pay `operatorFee = 0` and also `l1Fee = 0` for the [L1 data fee](/network/network-fees/#l1-data-fee-formula), whatever `operatorFeeScalar` and `operatorFeeConstant` are. Apply this exemption first, before `operatorFeeConstant` is added. A sequenced transaction with empty calldata is a normal transaction and pays both fees. Since [Jovian](/specifications/jovian-exec-engine/#operator-fee), non-deposit transactions use `gas * operatorFeeScalar * 100 + operatorFeeConstant` instead.
 
 #### EVM Fee Semantics
 

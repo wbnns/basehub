@@ -17,7 +17,7 @@ Activation is wired through three layers:
 
 1. **Config layer** — an optional per-upgrade activation timestamp lives in `UpgradeConfig`, which `RollupConfig` embeds; `RollupConfig` in turn surfaces the `is_X_active(timestamp)` helpers.
 2. **Trait layer** — typed, generic activation checks come from the `BaseUpgrade` enum and the `BaseUpgrades` trait, shared alike by the consensus and execution layers.
-3. **Execution layer** — an active upgrade is mapped to its EVM spec by `BaseSpecId`; `spec_by_timestamp_after_bedrock` and `RollupConfig::spec_id` decide which spec applies, and `BasePrecompiles` picks the matching precompile set.
+3. **Execution layer** — `BaseSpecId` ties each active upgrade to an EVM spec through `From<BaseSpecId> for evm2::SpecId`. `BaseForkActivations` works out which upgrade is live at a given timestamp, and `BaseEvmTypes::native_precompiles` / `BaseEvm2Precompiles` send calls to the right precompile set.
 
 ## Part 1 — Required for every upgrade
 
@@ -248,24 +248,16 @@ There is no skip list anymore: every variant is checked. The two sides must repo
 
 You can skip this part when the upgrade is purely protocol-level (batch decoding, derivation rules, system config) and adds no new EVM opcodes, precompile addresses, or gas-rule changes.
 
-### 9. Add the `BaseSpecId` variant
+### 9. Update the `From<BaseSpecId> for evm2::SpecId` mapping
 
-**File:** [`crates/common/evm/src/spec.rs`](https://github.com/base/base/blob/main/crates/common/evm/src/spec.rs)
+**File:** [`crates/common/evm2/src/spec.rs`](https://github.com/base/base/blob/main/crates/common/evm2/src/spec.rs)
 
-```rust
-pub enum BaseSpecId {
-    // ... existing variants ...
-    JOVIAN,
-    AZUL,  // <-- add
-    OSAKA,
-}
-```
-
-Touch `BaseSpecId::into_eth_spec()` only if the new Base upgrade shifts the paired Ethereum EL upgrade. Because `BaseSpecId` wraps `BaseUpgrade`, the variant must be added to `BaseUpgrade` first:
+`BaseSpecId(BaseUpgrade)` is a thin wrapper over `BaseUpgrade`, and it converts into the EVM spec through `From<BaseSpecId> for evm2::SpecId`. You only need to edit that mapping when the new Base upgrade moves to a different paired Ethereum EL upgrade. Anything not matched explicitly falls through to OSAKA:
 
 ```rust
 BaseUpgrade::Isthmus | BaseUpgrade::Jovian => SpecId::PRAGUE,
-BaseUpgrade::Azul | BaseUpgrade::Beryl => SpecId::OSAKA,
+// Azul, Beryl, Cobalt, Denim, Everest, Zenith, and newer upgrades inherit OSAKA until mapped.
+_ => SpecId::OSAKA,
 ```
 
 Add the new `BaseUpgrade` variant with its canonical string name:
@@ -279,17 +271,9 @@ Beryl,
 
 ### 10. Route precompiles
 
-**File:** [`crates/common/precompiles/src/provider.rs`](https://github.com/base/base/blob/main/crates/common/precompiles/src/provider.rs)
+**File:** [`crates/common/evm2/src/precompiles.rs`](https://github.com/base/base/blob/main/crates/common/evm2/src/precompiles.rs)
 
-When the upgrade brings new precompiles, define a new method on `BasePrecompiles`; when it reuses the prior set, just widen the existing arm in `new_with_spec`:
-
-```rust
-// Reuse previous precompile set
-BaseUpgrade::Azul | BaseUpgrade::Beryl => Self::azul(),
-
-// Or add a new set
-BaseUpgrade::Beryl => Self::beryl(),
-```
+New precompiles are switched on by a `BaseFeature`. Static precompiles get that gate in `BaseEvmTypes::precompiles`. Stateful native precompiles get it in `BaseNativePrecompile::FIXED`, inside [`crates/common/precompiles/src/evm2_precompiles.rs`](https://github.com/base/base/blob/main/crates/common/precompiles/src/evm2_precompiles.rs). An upgrade that reuses the previous set needs no change here.
 
 ### 11. Update spec resolution
 
@@ -337,9 +321,8 @@ forks.push((BaseUpgrade::Azul.boxed(), self[BaseUpgrade::Azul]));  // <-- add
 
 ### Required when EVM execution changes
 
-- [ ] `BaseSpecId` variant added with `into_eth_spec` mapping and `#[strum(serialize = "...")]` attribute
+- [ ] `From<BaseSpecId> for SpecId` mapping updated in `crates/common/evm2/src/spec.rs`
 - [ ] Precompile match arm updated (or new precompile set added)
-- [ ] `spec_by_timestamp_after_bedrock` updated (`common/evm/src/spec.rs`)
-- [ ] `RollupConfig::spec_id` updated (`common/genesis/src/rollup.rs`)
+- [ ] `UpgradeConfig` / `RollupConfig` activation helper updated (`crates/common/genesis/src/upgrades.rs`)
 - [ ] `to_chain_upgrades` updated (`execution/chainspec/src/upgrades.rs`)
 ```

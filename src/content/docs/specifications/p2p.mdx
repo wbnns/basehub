@@ -13,6 +13,10 @@ Base nodes run two independent peer-to-peer networks — one for the consensus l
 For the rules these networks must keep (signature checks, peer admission limits and gossip isolation), see [P2P Networking Invariants](/specifications/p2p-invariants).
 </Aside>
 
+## Peer scoring in production
+
+Production nodes must run with `--p2p.scoring Light`. Leaving the flag out gives the same result, because `Light` is the default. You can also set it with the `BASE_NODE_P2P_SCORING` environment variable. The `Off` value exists for local debugging, and Base does not support it in production. A node started with `Off` prints a warning at startup, then keeps running with peer scoring turned off.
+
 ## Why P2P matters
 
 A blockchain is a network of computers that must coordinate without a central server. Peer-to-peer networking provides that coordination. Each node connects to a handful of peers, and those peers connect to others, forming a mesh — a web of overlapping links where every node can reach every other node by some path. When a node sees a new block or transaction, it relays it to its neighbors, and within seconds the entire network has converged. This propagation pattern is gossip.

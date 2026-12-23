@@ -374,6 +374,12 @@ Smart accounts move every field. For an ERC-4337 UserOperation, the user is the 
 
 The suffix is parsed from the end backwards. First comes the 16-byte marker `0x80218021802180218021802180218021`, then a 1-byte schema ID, then a 1-byte length, then the codes as comma-separated ASCII. So `bc_b7k3p9da` becomes `0x62635f62376b33703964610b0080218021802180218021802180218021`. Compare decoded codes, not raw bytes.
 
+A Schema 0 decoder has a few rules to follow ([ERC-8021](https://eip.tools/eip/8021)):
+
+- Every byte in the codes must be 7-bit ASCII (`byte <= 0x7f`), and `0x2c` (a comma) separates codes. If any byte is above `0x7f`, reject the whole suffix.
+- A bad suffix gives no codes, and the decoder must not throw. That covers a missing marker, a `codesLength` larger than the calldata, a `schemaId` other than `0x00`, and any byte above `0x7f`. Schema 1 (`0x01`) uses a custom registry, so a Schema 0 parser does not handle it.
+- Do not decode with Node's `Buffer.prototype.toString("ascii")`. It clears bit 7 (`byte & 0x7f`), so bad bytes look valid. Check `byte <= 0x7f` first, then use `TextDecoder("utf-8", { fatal: true })`, so a multi-byte UTF-8 sequence is rejected and nothing throws.
+
 Upstream's helper takes a recorded hash and returns one row per user action, for either account type:
 
 ```typescript

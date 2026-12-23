@@ -107,8 +107,8 @@ The exact math is the [Fjord L1 fee formula](https://docs.base.org/upgrades/fjor
 Base still uses the Fjord FastLZ formula for the L1 data fee. Isthmus and Jovian did not change it. You can reproduce it offline with integer math only, no floating point:
 
 ```text
-// 0. Deposits (type byte 0x7e) pay nothing
-if rawTx[0] == 0x7e:
+// 0. Deposits (type byte 0x7e) and empty input pay nothing
+if len(rawTx) == 0 or rawTx[0] == 0x7e:
   l1Fee       = 0
   operatorFee = 0
   return
@@ -139,17 +139,17 @@ Step 2 goes negative when `fastlzSize < 51`. In `uint256` math that underflows, 
 
 Two mistakes in a home-grown `FlzCompressLen` change the length, and so the fee:
 
-- **Hash overflow.** All integer math in the algorithm is 32-bit unsigned. In `hash(v)`, the product `2654435769 * v` has to wrap at `2^32` before you shift it right by `19`. A plain JavaScript or TypeScript `Number` product of a large 24-bit value goes past `Number.MAX_SAFE_INTEGER` and rounds before `>>>` truncates it. Use `(Math.imul(2654435769, v) >>> 19) & 0x1fff`. For `v = 0x3b4377` that gives `968`, the same as `op-geth`. The naive product gives `969`.
+- **Hash overflow.** All integer math in the algorithm is 32-bit unsigned. In `hash(v)`, the product `2654435769 * v` has to wrap at `2^32` before you shift it right by `19`. A plain JavaScript or TypeScript `Number` product of a large 24-bit value goes past `Number.MAX_SAFE_INTEGER` and rounds before `>>>` truncates it. Use `(Math.imul(2654435769, v) >>> 19) & 0x1fff`. For `v = 0x3b4377` that gives `968`, the same as `op-geth`. The naive product gives `969`. Also do not swap in the older FastLZ XOR-shift hash (`readU16(p) ^ readU16(p + 1) ^ (v >>> 3)`). It gives different lengths.
 - **The match loop.** Keep the reference `e = 0` loop in `cmp`. Do not swap `e = 0` for `break` and drop `l = l - 1`. In `op-geth`, `cmp` returns `extraMatchedBytes + 1` only when it finds a mismatch. When it runs out of bound (`e - q`) with no mismatch, it returns `e - q` with no extra step. `match(l)` then encodes `(e - q) - 1`, and `setNextHash(setNextHash(ip + l))` moves `ip` forward by `(e - q) + 2`, not `(e - q) + 3`.
 
 Check your port against these two inputs:
 
 | Input | Correct `FlzCompressLen` | Common wrong result |
 | --- | --- | --- |
-| `01020304050607080102030405060708090a0b0c01020304050607080d0e0f101112131415161718` (40 bytes) | `31` | `33`, from an off-by-one `ip` step |
-| 40 zero bytes | `12` | `11`, from the `break` rewrite |
+| `01020304050607080102030405060708090a0b0c01020304050607080d0e0f101112131415161718` (40 bytes) | `31` | `33`, from replacing `e = 0` with `break` |
+| 40 zero bytes | `12` | `11`, from a `break` rewrite of `cmp` that also always adds `+ 1` to `ip + l + 1`. A plain `break` swap still gives `12` here, because the loop hits its bound with no mismatch. |
 
-BaseHub checked both vectors and the `968`/`969` hash case with its own port of the reference algorithm on 2026-12-19.
+BaseHub checked both vectors and the `968`/`969` hash case with its own port of the reference algorithm on December 19, 2026. The [Fjord spec](https://docs.base.org/upgrades/fjord/exec-engine#fastlz-implementation) lists more reference vectors: empty input (`0x`) gives `0`, `0xFACADE` gives `4`, 1000 zero bytes give `21`, and five `0x01` bytes followed by 35 zero bytes give `16` (a `break` swap gives `14`, or `17` if `l = l - 1` is also dropped).
 
 A worked example, with `l1BaseFee = 10_000_000_000` (10 gwei), `l1BaseFeeScalar = 1_368`, `l1BlobBaseFee = 1` and `l1BlobBaseFeeScalar = 810_949`:
 
@@ -171,7 +171,7 @@ Deposit (rawTx[0] == 0x7e):
   l1Fee = 0, operatorFee = 0
 ```
 
-The operator fee follows its own formula. Deposits always pay `0`. For other transactions since Jovian, `operatorFee = gasUsed * operatorFeeScalar * 100 + operatorFeeConstant` (see [Jovian](/specifications/jovian-exec-engine/#operator-fee)). Before Jovian, Isthmus used `operatorFee = (gasUsed * operatorFeeScalar) // 1_000_000 + operatorFeeConstant`.
+The operator fee follows its own formula. Deposits and empty inputs always pay `0`, but a sequenced transaction with empty calldata pays the normal fees. For other transactions since Jovian, `operatorFee = gasUsed * operatorFeeScalar * 100 + operatorFeeConstant` (see [Jovian](/specifications/jovian-exec-engine/#operator-fee)). Before Jovian, Isthmus used `operatorFee = (gasUsed * operatorFeeScalar) // 1_000_000 + operatorFeeConstant`.
 
 ## Where fees go
 
@@ -197,7 +197,7 @@ totalFee = gasUsed * (baseFee + priorityFee) + l1Fee + operatorFee
 1. Get `gasUsed` from [`eth_estimateGas`](/api-reference/eth/eth_estimategas/).
 2. Take the base fee from the latest block, and a priority fee from [`eth_maxPriorityFeePerGas`](/api-reference/eth/eth_maxpriorityfeepergas/).
 3. Pass the unsigned RLP-encoded transaction to `getL1Fee` on the `GasPriceOracle` to estimate `l1Fee`.
-4. Call `getOperatorFee(gasUsed)` on the `GasPriceOracle` for `operatorFee`. It is zero while the operator fee parameters are zero.
+4. Call `getOperatorFee(gasUsed)` on the `GasPriceOracle` for `operatorFee`. It is zero while the operator fee parameters are zero. Since Jovian it returns `gasUsed * operatorFeeScalar * 100 + operatorFeeConstant`. It only takes `gasUsed`, so it cannot know the transaction type: it does not apply the deposit exemption for you.
 
 That formula is for ordinary L2 transactions, so look at the transaction type before you run the estimators. A [deposit transaction](/network/bridging-and-withdrawals/) (`0x7e`) owes no L1 data fee and no operator fee on Base, whatever the block's fee parameters say, because its L2 gas was already bought on L1. The exemption belongs to the deposit itself: a later L2 transfer of the deposited funds pays the normal fees.
 
