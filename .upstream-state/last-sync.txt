@@ -1,8 +1,8 @@
 ## Upstream snapshot
 
-Generated 2026-12-23T04:30:28Z
+Generated 2026-12-24T04:21:49Z
 
-### base/base @ 3bc15b5
+### base/base @ 7f94f84
 
 015af4c0b74dd6b80c96949dcecffc2502619d8a  docs/invariants/rpc.md
 022b3d52a7593c2c91e221efae4e1ab65db5b940  docs/invariants/upgrades.md
@@ -10,17 +10,17 @@ Generated 2026-12-23T04:30:28Z
 1bef815bd998eb916382e47883ca035304b17b4a  docs/guides/TESTING.md
 345cd477ee20aa62709f5705fe9103b2ede606e8  docs/guides/HOT_PATH_PERFORMANCE_REVIEW.md
 34769af3cc4a1fe902759a6f4340dd74388bedf8  docs/invariants/precompiles.md
-44c591629fa8bdb39e43c7736b05be4ec266445b  docs/guides/GAS_LIMIT_BILLING.md
-4944e6bdb2a95ab2b03672b263f8201e84d86e13  docs/guides/UPGRADES.md
 5659e195394da34051f1333e1081d77867806109  docs/guides/SNAPSHOT_BENCHMARKS.md
+583db393edd88aab85a0814af11a02fc0622e1cb  docs/guides/GAS_LIMIT_BILLING.md
 602063df874152257fc5c6214180ea77fa14af2b  docs/invariants/block-building.md
+6fecd6c9f0cfe032c8d6c7013d018fd917078e73  docs/guides/UPGRADES.md
 707c92a2ba2ad69597fc878f10a5b68eb68206b1  docs/transaction-events/tips-parity-checklist.md
 719ec14a03bf6299f6caaf4c5679f6d86dd7de7e  docs/invariants/proofs.md
 737828a7b877fa486867cddb5ef19f454ef04093  docs/invariants/txpool.md
 752a2d14a083b1cd0c9a3e415dd00d3e54df08af  docs/guides/GLAMSTERDAM.md
-811c361f4b45c6576753a21821b5c69984945fa0  docs/guides/BLOCK_PRODUCTION_REVIEW.md
 812efba79ca9586dfbddcda2afb183c7c6943e5f  docs/invariants/sequencing.md
 8d425bce92d5377c11acada981bdc5ceb512c2a3  docs/invariants/derivation.md
+92f05b6f02cabb11a2ae73b5be78f92d61aebb78  docs/guides/BLOCK_PRODUCTION_REVIEW.md
 93199cf162e7da88e27984778450b30f7aaae9e1  docs/invariants/trie.md
 974aa5a440134c14f80f02fb7ee960ec35836351  docs/guides/RELEASE.md
 9cf11410b2e796dc695ccdc56352770c85268638  docs/guides/STANDALONE_PROVING.md

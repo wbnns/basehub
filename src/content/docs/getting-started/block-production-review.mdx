@@ -33,7 +33,7 @@ A **Critical** finding is warranted whenever such a change leaves the downstream
 
 **Triggers.** Changes to BLS, BN254, P256, MODEXP, or Base precompiles that turn malformed, oversized, or otherwise user-controlled input from ordinary EVM halt/revert behavior into fatal `Err`, panic, or process exit behavior. Blurring `Error` against `Halt` semantics after an upstream SDK change counts too.
 
-**Surfaces.** `crates/common/precompiles`, `crates/common/evm2/src/precompiles.rs`, precompile provider and adapter code, Reth SDK integration.
+**Surfaces.** `crates/common/precompiles`, `crates/common/evm/src/precompiles.rs`, precompile provider and adapter code, Reth SDK integration.
 
 **Symptoms.** `PrecompileError::Fatal`, a non-invalid EVM error, a panic, or validator re-execution failure.
 

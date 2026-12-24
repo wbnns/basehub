@@ -250,7 +250,7 @@ You can skip this part when the upgrade is purely protocol-level (batch decoding
 
 ### 9. Update the `From<BaseSpecId> for evm2::SpecId` mapping
 
-**File:** [`crates/common/evm2/src/spec.rs`](https://github.com/base/base/blob/main/crates/common/evm2/src/spec.rs)
+**File:** [`crates/common/evm/src/spec.rs`](https://github.com/base/base/blob/main/crates/common/evm/src/spec.rs)
 
 `BaseSpecId(BaseUpgrade)` is a thin wrapper over `BaseUpgrade`, and it converts into the EVM spec through `From<BaseSpecId> for evm2::SpecId`. You only need to edit that mapping when the new Base upgrade moves to a different paired Ethereum EL upgrade. Anything not matched explicitly falls through to OSAKA:
 
@@ -271,7 +271,7 @@ Beryl,
 
 ### 10. Route precompiles
 
-**File:** [`crates/common/evm2/src/precompiles.rs`](https://github.com/base/base/blob/main/crates/common/evm2/src/precompiles.rs)
+**File:** [`crates/common/evm/src/precompiles.rs`](https://github.com/base/base/blob/main/crates/common/evm/src/precompiles.rs)
 
 New precompiles are switched on by a `BaseFeature`. Static precompiles get that gate in `BaseEvmTypes::precompiles`. Stateful native precompiles get it in `BaseNativePrecompile::FIXED`, inside [`crates/common/precompiles/src/evm2_precompiles.rs`](https://github.com/base/base/blob/main/crates/common/precompiles/src/evm2_precompiles.rs). An upgrade that reuses the previous set needs no change here.
 
@@ -321,7 +321,7 @@ forks.push((BaseUpgrade::Azul.boxed(), self[BaseUpgrade::Azul]));  // <-- add
 
 ### Required when EVM execution changes
 
-- [ ] `From<BaseSpecId> for SpecId` mapping updated in `crates/common/evm2/src/spec.rs`
+- [ ] `From<BaseSpecId> for SpecId` mapping updated in `crates/common/evm/src/spec.rs`
 - [ ] Precompile match arm updated (or new precompile set added)
 - [ ] `UpgradeConfig` / `RollupConfig` activation helper updated (`crates/common/genesis/src/upgrades.rs`)
 - [ ] `to_chain_upgrades` updated (`execution/chainspec/src/upgrades.rs`)
