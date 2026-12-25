@@ -1,6 +1,6 @@
 ## Upstream snapshot
 
-Generated 2026-12-24T04:21:49Z
+Generated 2026-12-25T04:21:54Z
 
 ### base/base @ 7f94f84
 
@@ -136,7 +136,7 @@ d03058f1c3ae05a4168fb2e150f414fc165f1075  get-started/integrate-defi
 62c14b76bbbd5d8f4498c3fcbfb1dabfa1e55a10  get-started/issue-stablecoins
 816f804164e7bd34771a41ae6e92555fb98e990a  get-started/make-a-transaction
 f0b50e9026da3535fa14bcd68d0ebaadf4f765ee  get-started/private-transactions
-bbac0eca7afb02ec288dd900084d7fccb53534f8  get-started/resources-for-ai-agents
+a0563c6ee33283937438575e0b4adde2366a563c  get-started/resources-for-ai-agents
 7f38acc263aedb17629d5f7b86b6359c8eefe927  get-started/sdks-and-apis
 a4b407f7766c0b424214696604342fef9d6d1872  index
 fd0547e72016c9081587337f6b8767a3390489ee  sdks/base-anvil
@@ -156,7 +156,7 @@ d9a2f8c4fcb7896e4d06a986559902e62e783e31  sdks/base-earn/call-the-api
 e26924b413e038aefd0d57017166c4e1d4c1e441  sdks/base-earn/custodial-integration
 a086d1618110ab3b4cb688101355fc5757ba710b  sdks/base-earn/errors
 d8b9bd81e55ad53f961875d5ec45f14a0baad420  sdks/base-earn/execute-calls
-8eacdcffebce16b9b6d9b790b54e369a5da6eb11  sdks/base-earn/faq
+6aa2890fe3a959d33f35809e4e98c6f4e7bee262  sdks/base-earn/faq
 d1c32b805ff325d113ee5237060223d83c4e589d  sdks/base-earn/lend-example
 7259b8869023e96304685a533226431d717fd93e  sdks/base-earn/morpho-borrow
 9048daad1b362462a87c2b8d77964773d059ef87  sdks/base-earn/overview
@@ -348,7 +348,7 @@ f81ea41fe17b9d21a951afc6244c1e2c5f440041  specifications/builder-codes/for-walle
 d3021d2cddbb37f6e79aa76db198a4187af0baea  specifications/reference/configuration
 9f33589715316392ae5712c1f61a0987c8e734be  specifications/reference/glossary
 aeeab82ec16e2f5857f327f2c15510ceea2c3a48  specifications/security/avoid-malicious-flags
-2b5aeb42cfe0424037bb11f8bc5c2c27959bda4c  specifications/security/reliability-and-liveness
+f09995619b3969e55617128a883b5031bbab36de  specifications/security/reliability-and-liveness
 448503ccda04a341aae8e48499d33bf84046d9de  specifications/security/report-a-vulnerability
 db87c306dc00e84ebff1da637e6cb480518266f2  specifications/security/security-council-for-base
 baa4da2fb0114bc5101a12e212de5c8650861594  specifications/transactions/network-fees

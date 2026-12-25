@@ -1,0 +1,50 @@
+---
+title: Base Intent Router
+description: The Base Intent Router at api.base.org — one runtime endpoint that helps an agent find x402 paid APIs, compare AI model prices across venues, and get unsigned x402 offers that its own wallet pays on Base.
+sources:
+- docs.base.org:get-started/resources-for-ai-agents
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The Base Intent Router is a service at `https://api.base.org` that an agent calls while it runs. The agent says what it needs (a model, a paid API or a Base market), and the router answers with candidates and prices. It is a lookup and ranking layer. The router does not hold funds and does not sit in the middle of paid calls: the agent's own wallet checks the price, signs and settles on Base.
+
+The split with the docs is simple. Use the docs (or the docs MCP server at `https://docs.base.org/mcp`) when you are learning how to build. Use the router at runtime, when the agent has to pick something to call.
+
+<Aside type="note">
+The router needs no API key and no router account. The x402 services it points to charge through your wallet, not through the router.
+</Aside>
+
+## Methods
+
+| Method | Route | What it returns |
+| --- | --- | --- |
+| `intents.search` | `POST /v1/intents/search` | Matches for a free-text query: Base market capabilities, plus x402 paid APIs on the open web, such as web search and scraping, weather, maps, images and data enrichment. |
+| `ai.models` | `GET /v1/ai/models` | Live x402 prices for AI models, compared across venues. |
+| `ai.route` | `POST /v1/ai/route` | A ranking of venues for one model under a strategy, as unsigned x402 offers. |
+
+`ai.route` does not run the model and does not return a completion. It hands back offers, and your wallet calls the chosen venue directly. A request body names the model and the strategy, for example `{"model":"anthropic/claude-sonnet-4.6","strategy":"cheapest"}`.
+
+## Try it
+
+```sh
+curl -X POST https://api.base.org/v1/intents/search -H 'Content-Type: application/json' -d '{"query":"weather in SF"}'
+curl https://api.base.org/v1/ai/models
+```
+
+## Connect it as an MCP server
+
+The router also speaks MCP, so an assistant can call it as a tool.
+
+```sh Claude Code
+claude mcp add --transport http base-router https://api.base.org/mcp
+```
+
+```sh Codex CLI
+codex mcp add base-router --url https://api.base.org/mcp
+```
+
+## Related
+
+- [Accept Payments](/integration-guides/accept-payments/) covers x402 on the seller side.
+- [Base Micropayments API](/api-reference/base-micropayments-api/) covers sub-cent x402 payments on Base Sepolia.

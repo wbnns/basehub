@@ -29,7 +29,7 @@ import { Aside } from '@astrojs/starlight/components';
 The Base Earn API is an HTTP service that prepares lending and borrowing transactions for third-party protocols on Base. Your backend sends it a request, and it returns an unsigned batch of calls. The user's own wallet reviews, signs, and submits that batch. Base never holds keys or funds: the protocol contracts hold the deposits, and the user keeps the wallet they already use. For the product-level view of where this fits, see [DeFi Integrations](/integration-guides/defi-integrations/).
 
 <Aside type="caution">
-The API is a developer preview. Morpho Earn and Upshift Earn are in early access. Morpho Borrow and Aave v4 are not live yet. Yields float, deposits carry protocol risk, exits depend on available liquidity, and borrowing adds liquidation risk.
+The API is a developer preview. Morpho Earn and Upshift Earn are in early access. Morpho Borrow and the API's Aave v4 support are not live yet. Yields float, deposits carry protocol risk, exits depend on available liquidity, and borrowing adds liquidation risk.
 </Aside>
 
 ## Providers
@@ -39,7 +39,7 @@ The API is a developer preview. Morpho Earn and Upshift Earn are in early access
 | Morpho Earn | Early access | USDC yield through the steakUSDC vault. |
 | Upshift Earn | Early access | cbXRP yield through a curated vault (Clearstar cbXRP, share token upXRP). |
 | Morpho Borrow | Coming soon | Borrow a Morpho Blue market's loan asset against collateral. |
-| Aave v4 | Coming soon | Collateral-backed borrowing. No release date, and not part of the Morpho launch. |
+| Aave v4 | Coming soon | Collateral-backed borrowing. The Aave v4 protocol itself is already live on Base Mainnet through Aave's own app and contracts ([Aave v4 docs](https://aave.com/docs/aave-v4)). The API cannot build Aave v4 transactions yet, and it has no release date. |
 
 ## Access
 

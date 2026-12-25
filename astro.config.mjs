@@ -145,6 +145,7 @@ export default defineConfig({
 						{ label: 'Tokenized Stocks API', slug: 'api-reference/tokenized-stocks-api' },
 						{ label: 'Base Earn API', slug: 'api-reference/base-earn-api' },
 						{ label: 'Base Micropayments API', slug: 'api-reference/base-micropayments-api' },
+						{ label: 'Base Intent Router', slug: 'api-reference/base-intent-router' },
 						{
 							label: 'Ethereum JSON-RPC',
 							collapsed: true,
